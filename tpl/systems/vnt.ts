@@ -127,7 +127,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
         let gamew = spr.game.get("display").width;
 		let gameh = spr.game.get("display").height;
 		
-        let fullscr = pixi.renderer.plugins.extract.canvas(pixi.stage);
+        // Pixi v8: extract moved off renderer.plugins onto renderer.extract
+        let fullscr = pixi.renderer.extract.canvas({ target: pixi.stage }) as HTMLCanvasElement;
 
 		let canv = this.createTempPreviewCanvas();
         canv.width = gamew * 3 / 8;
@@ -294,6 +295,15 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	setSaveItemSelected(textObj: any, selected: boolean) {
+		if (!textObj) return;
+		// tint avoids fontWeight texture rebuilds that thrash the canvas/text pools
+		textObj.tint = selected ? 0xffff66 : 0xffffff;
+		if (textObj.style && textObj.style.fontWeight === "bold") {
+			textObj.style.fontWeight = "normal";
+		}
+	}
+
 	showSaveLoad(wantToSave: boolean = true, visible: boolean = true) {
 		let total = 4;
 		if (this.scene && this.savebox && visible) {
@@ -304,10 +314,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 													+ "vnt-save-item" + i + "-datetime");
 				if (!savedt) savedt = "(Empty)";
 				let text1 = this.scene.spr("vnt-save-item" + i + "-text1");
-				if (text1) text1.get("display").object.style.fontWeight = "normal";
+				if (text1) this.setSaveItemSelected(text1.get("display").object, false);
 				let text2 = this.scene.spr("vnt-save-item" + i + "-text2");
 				if (text2) {
-					text2.get("display").object.style.fontWeight = "normal";
+					this.setSaveItemSelected(text2.get("display").object, false);
 					text2.get("display").object.text = savedt;
 				}
 			}
@@ -338,11 +348,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		for (let i=1; i<=total; i++) {
 			let text1 = item.scene.spr("vnt-save-item" + i + "-text1");
 			let text2 = item.scene.spr("vnt-save-item" + i + "-text2");
-			if (text1) text1.get("display").object.style.fontWeight = "normal";
-			if (text2) text2.get("display").object.style.fontWeight = "normal";
+			if (text1) this.setSaveItemSelected(text1.get("display").object, false);
+			if (text2) this.setSaveItemSelected(text2.get("display").object, false);
 		}
-		item.scene.spr(item.name + "-text1").get("display").object.style.fontWeight = "bold";
-		item.scene.spr(item.name + "-text2").get("display").object.style.fontWeight = "bold";
+		this.setSaveItemSelected(item.scene.spr(item.name + "-text1").get("display").object, true);
+		this.setSaveItemSelected(item.scene.spr(item.name + "-text2").get("display").object, true);
 		this.saveitem = item;
 
 		let saveimg = localStorage.getItem(this.getDataNamePrefix() + item.name + "-screenshot");
