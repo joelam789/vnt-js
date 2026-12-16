@@ -7,12 +7,11 @@ export class SpriteBox {
         if (texObj) return texObj;
 
         let pixi = sprite.game.get("display").pixi;
-		let rect = new PIXI.Graphics();
-        rect.lineStyle(4, 0xffffff, 0.8);
-        rect.beginFill(0x0, 0.8);
-        rect.drawRect(0, 0, 10, 10);
-        rect.endFill();
-        texObj = pixi.renderer.generateTexture(rect, PIXI.SCALE_MODES.NEAREST, 1);
+		let rect = new PIXI.Graphics()
+            .rect(0, 0, 10, 10)
+            .fill({ color: 0x0, alpha: 0.8 })
+            .stroke({ width: 4, color: 0xffffff, alpha: 0.8 });
+        texObj = pixi.renderer.generateTexture({ target: rect, resolution: 1, textureSourceOptions: { scaleMode: "nearest" } });
 
 		sprite.game.lib("image").setTexture(texId, texObj);
         return texObj;
