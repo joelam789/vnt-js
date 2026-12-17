@@ -1,0 +1,7 @@
+{
+    "script": false,
+    "sprites": ["vnt-history-box1",
+                "vnt-history-text1",
+				"vnt-history-previous1", "vnt-history-previous-text1", "vnt-history-next1", "vnt-history-next-text1", "vnt-history-close1"
+                ]
+}

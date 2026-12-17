@@ -53,6 +53,12 @@
 			{
 				"bg": "",
 				"bgm": "",
+				"history":
+				{
+					"box": "vnt-history-box1",
+					"plot": "",
+					"scene": ""
+				},
 				"dialog": "vnt-dialog-box1",
 				"savebox": "vnt-save-box1",
 				"loadbox": "load-box1",
@@ -72,7 +78,7 @@
 			"jsons":  []
 		},
 
-		"scenes": ["vnt-info", "vnt-dialog", "vnt-save"],
+		"scenes": ["vnt-info", "vnt-dialog", "vnt-save", "vnt-history"],
 		"systems": ["motion", "vnt"],
 		"sprites": []
 	}

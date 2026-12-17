@@ -35,6 +35,12 @@ export class SceneDialogSpriteDialogBox1 {
 
             if (chatguy) chatguy.get("display").object.text = speaker ? speaker : "";
 
+            // Record into scene.components.vnt.history.plot (who said what).
+            let vntSys: any = plotspr.scene.sys("vnt");
+            if (vntSys && vntSys.appendDialogHistory) {
+                vntSys.appendDialogHistory(speaker ? speaker : "", words);
+            }
+
             //let history = chatmsg.custom.history ? chatmsg.custom.history : "";
             //chatmsg.custom.current = words.join("\n");
             //chatmsg.get("text").content = history + chatmsg.custom.current;

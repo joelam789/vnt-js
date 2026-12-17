@@ -9,6 +9,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	dialog: OGE2D.Sprite = null;
 	savebox: OGE2D.Sprite = null;
 	//loadbox: OGE2D.Sprite = null;
+	histbox: OGE2D.Sprite = null;
+	histPages: Array<string> = [];
+	histPage: number = -1;
+	histTextCache: string = "";
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -25,6 +29,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	activate(scene: OGE2D.Scene) {
 		this.dialog = null;
+		this.histbox = null;
+		this.histPages = [];
+		this.histPage = -1;
+		this.histTextCache = "";
 		this.holdon = false;
 		this.scene = scene;
 		this.gamepad = scene.systems["gamepad"];
@@ -34,10 +42,71 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.vnt) {
 			if (this.vnt.dialog) this.dialog = scene.sprites[this.vnt.dialog];
 			if (this.vnt.savebox) this.savebox = scene.sprites[this.vnt.savebox];
+			if (this.vnt.history && this.vnt.history.box) this.histbox = scene.sprites[this.vnt.history.box];
 			//if (this.vnt.loadbox) this.loadbox = scene.sprites[this.vnt.loadbox];
+			console.log(this.vnt.history ? this.vnt.history.box : undefined);
+			console.log(this.histbox);
 			if (!this.vnt.times) this.vnt.times = 1;
 			else this.vnt.times += 1;
+			this.ensureHistory();
 		}
+	}
+
+	// Called by the engine when any sprite becomes active.
+	enable(sprite: OGE2D.Sprite) {
+		if (!sprite || sprite.template != "vnt-plot") return;
+		// Save points restart a plot from its beginning, so plot history resets here.
+		this.clearPlotHistory();
+	}
+
+	// Called by the engine when any sprite becomes inactive.
+	disable(sprite: OGE2D.Sprite) {
+		if (!sprite || sprite.template != "vnt-plot") return;
+		// Finished (or aborted) plot: fold its lines into scene history.
+		this.commitPlotHistory();
+	}
+
+	ensureHistory() {
+		if (!this.vnt) return null;
+		if (!this.vnt.history || typeof this.vnt.history != "object") {
+			this.vnt.history = { plot: "", scene: "" };
+		}
+		if (typeof this.vnt.history.plot != "string") this.vnt.history.plot = "";
+		if (typeof this.vnt.history.scene != "string") this.vnt.history.scene = "";
+		return this.vnt.history;
+	}
+
+	clearPlotHistory() {
+		let history = this.ensureHistory();
+		if (history) history.plot = "";
+	}
+
+	commitPlotHistory() {
+		let history = this.ensureHistory();
+		if (!history) return;
+		if (history.plot && history.plot.length > 0) {
+			history.scene += history.plot;
+		}
+		history.plot = "";
+	}
+
+	// Append one dialog beat (speaker + lines) to the current plot history.
+	appendDialogHistory(speaker: string, words: Array<string>) {
+		let history = this.ensureHistory();
+		if (!history) return;
+		let lines = words && words.length > 0 ? words : [""];
+		let body = lines.join("\n");
+		let entry = speaker && speaker.length > 0
+			? (speaker + "\n" + body + "\n\n")
+			: (body + "\n\n");
+		history.plot += entry;
+	}
+
+	// Full text for the history UI: completed plots + in-progress plot.
+	getHistoryText(): string {
+		let history = this.ensureHistory();
+		if (!history) return "";
+		return (history.scene || "") + (history.plot || "");
 	}
 
 	update(scene: OGE2D.Scene, time: number) {
@@ -247,6 +316,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (oldOne.vnt) {
 			this.scene.components["vnt"] = oldOne.vnt;
 			this.vnt = oldOne.vnt;
+			this.ensureHistory();
 		}
 		if (oldOne.gvnt) {
 			this.scene.game.components["vnt"] = oldOne.gvnt;
@@ -258,6 +328,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (oldOne.gvars) {
 			this.scene.game.components["vars"] = oldOne.gvars;
 		}
+		// Load always restarts the saved plot from the beginning, so drop any
+		// in-plot lines; scene history from the snapshot is kept as-is.
+		this.clearPlotHistory();
 		if (activeBg) {
 			activeBg.active = true;
 			activeBg.get("display").object.alpha = 1.0;
@@ -341,6 +414,17 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (visible && this.savebox.active) return;
 		this.showSaveLoad(false, visible);
 	}
+	showHistoryBox(visible: boolean = true) {
+		if (!this.scene || !this.histbox) return;
+		if (visible && this.histbox.active) return;
+		if (visible) {
+			this.histPages = [];
+			this.histPage = -1;
+			this.histTextCache = "";
+			this.historyNextPage(0);
+		}
+		if (this.histbox) this.histbox.active = visible;
+	}
 
 	selectSaveItem(item) {
 		if (!item) return;
@@ -413,6 +497,89 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	runSaveLoad() {
 		if (this.loadsave) this.loadFromItem();
 		else this.saveToItem();
+	}
+
+	buildHistoryPages(textSpr: OGE2D.Sprite, textObj: any, fullText: string): Array<string> {
+		let boxObj = this.histbox && this.histbox.get("display") ? this.histbox.get("display").object : null;
+		let prevSpr = this.scene.spr("vnt-history-previous1");
+		let nextSpr = this.scene.spr("vnt-history-next1");
+		let closeSpr = this.scene.spr("vnt-history-close1");
+		let prevObj = prevSpr && prevSpr.get("display") ? prevSpr.get("display").object : null;
+		let nextObj = nextSpr && nextSpr.get("display") ? nextSpr.get("display").object : null;
+		let closeObj = closeSpr && closeSpr.get("display") ? closeSpr.get("display").object : null;
+
+		let boxW = boxObj && boxObj.width > 0 ? boxObj.width : 1200;
+		let boxH = boxObj && boxObj.height > 0 ? boxObj.height : 700;
+		let textX = typeof textObj.x === "number" ? textObj.x : 10;
+		let textY = typeof textObj.y === "number" ? textObj.y : 10;
+
+		let rightLimit = boxW - Math.max(20, textX);
+		if (closeObj && closeObj.x > textX) rightLimit = Math.min(rightLimit, closeObj.x - 24);
+		let maxWidth = Math.max(100, rightLimit - textX);
+
+		let bottomLimit = boxH - 100;
+		if (prevObj && prevObj.y > textY) bottomLimit = Math.min(bottomLimit, prevObj.y - 20);
+		if (nextObj && nextObj.y > textY) bottomLimit = Math.min(bottomLimit, nextObj.y - 20);
+		let maxHeight = Math.max(40, bottomLimit - textY);
+
+		let style = textObj.style;
+		if (style) {
+			let textCfg = textSpr ? textSpr.get("text") : null;
+			let hasCustomWrap = textCfg && textCfg.style && textCfg.style.wordWrapWidth != undefined;
+			style.wordWrap = true;
+			style.breakWords = true;
+			if (!hasCustomWrap) style.wordWrapWidth = maxWidth;
+		}
+
+		if (!fullText || fullText.length === 0) return [""];
+
+		let metrics = style ? PIXI.CanvasTextMetrics.measureText(fullText, style) : null;
+		let lines = metrics && metrics.lines ? metrics.lines : fullText.split("\n");
+		let fontSize = style && typeof style.fontSize === "number" ? style.fontSize : 16;
+		let lineHeight = metrics && metrics.lineHeight > 0 ? metrics.lineHeight : (fontSize + 4);
+		let linesPerPage = Math.max(1, Math.floor(maxHeight / lineHeight));
+
+		let pages: Array<string> = [];
+		let idx = 0;
+		while (idx < lines.length) {
+			while (idx < lines.length && lines[idx] === "" && pages.length > 0) idx++;
+			if (idx >= lines.length) break;
+			let chunk = lines.slice(idx, idx + linesPerPage);
+			while (chunk.length > 0 && chunk[chunk.length - 1] === "") chunk.pop();
+			pages.push(chunk.join("\n"));
+			idx += linesPerPage;
+		}
+		if (pages.length === 0) pages.push("");
+		return pages;
+	}
+
+	historyNextPage(pageCount: number = 0) {
+		if (!this.scene) return;
+		let textSpr = this.scene.spr("vnt-history-text1");
+		let textObj = textSpr && textSpr.get("display") ? textSpr.get("display").object : null;
+		if (!textObj) return;
+
+		let fullText = this.getHistoryText().replace(/\r\n/g, "\n").replace(/\n+$/, "");
+		if (this.histPages.length === 0 || this.histTextCache !== fullText) {
+			this.histPages = this.buildHistoryPages(textSpr, textObj, fullText);
+			this.histTextCache = fullText;
+		}
+
+		let total = this.histPages.length;
+		let basePage = this.histPage < 0 || this.histPage >= total ? total - 1 : this.histPage;
+		let targetPage = basePage + pageCount;
+		if (targetPage < 0) targetPage = 0;
+		if (targetPage >= total) targetPage = total - 1;
+		this.histPage = targetPage;
+
+		textObj.text = this.histPages[this.histPage] || "";
+
+		let prevSpr = this.scene.spr("vnt-history-previous1");
+		let nextSpr = this.scene.spr("vnt-history-next1");
+		let prevObj = prevSpr && prevSpr.get("display") ? prevSpr.get("display").object : null;
+		let nextObj = nextSpr && nextSpr.get("display") ? nextSpr.get("display").object : null;
+		if (prevObj) prevObj.alpha = this.histPage > 0 ? 1.0 : 0.4;
+		if (nextObj) nextObj.alpha = this.histPage < total - 1 ? 1.0 : 0.4;
 	}
 
 	getBackgroundImageName() {

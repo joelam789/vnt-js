@@ -1,0 +1,47 @@
+{
+    "active": true,
+    "script": true,
+	"template": "vnt-text",
+
+    "components":
+    {
+        "text":
+        {
+            "content": "X",
+			"style":
+            {
+                "fontFamily": "Verdana",
+                "fontSize": 24,
+                "fill": "#ffffff"
+            }
+        },
+
+        "display":
+        {
+			"parent": "vnt-history-box1",
+			
+            "x": 1150,
+            "y": 30,
+			
+			"layer": "ui2",
+			
+			"anchor":
+            {
+                "x": 0.5,
+                "y": 0.5
+            }
+        },
+		
+		"mouse":
+		{
+			"enabled": true,
+			"shareable": false,
+			"actions": ["pointerup"]
+		},
+		
+		"event":
+        {
+			"onPointerup": "onPointerup"
+        }
+    }
+}

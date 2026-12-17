@@ -7,7 +7,7 @@ bg1 = pp1.jpg
 # show-bg bg1
 
 ## open-preload
-scenes = vnt-info vnt-dialog vnt-save title1 scene1 scene2
+scenes = vnt-info vnt-dialog vnt-save vnt-history title1 scene1 scene2
 finish = finish-preloading
 
 # jump common-end

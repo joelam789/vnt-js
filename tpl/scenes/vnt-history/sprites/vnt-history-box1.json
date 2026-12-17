@@ -1,0 +1,29 @@
+{
+    "active": false,
+    "script": true,
+	"template": "vnt-box",
+
+    "components":
+    {
+        "display":
+        {
+            "x": 38,
+            "y": 10,
+            "width": 1200,
+            "height": 700
+        },
+		
+		"mouse":
+		{
+			"enabled": true,
+			"shareable": false,
+			"actions": ["pointerup"]
+		},
+		
+		"event":
+        {
+            "onActivate": "onActivate",
+			"onPointerup": "onPointerup"
+        }
+    }
+}

@@ -17,6 +17,11 @@
         "vnt": {
             "bg": "bg1",
             "bgm": "",
+            "history": {
+                "box": "vnt-history-box1",
+                "plot": "",
+                "scene": ""
+            },
             "dialog": "vnt-dialog-box1",
             "savebox": "vnt-save-box1",
             "loadbox": "load-box1",
@@ -43,6 +48,7 @@
         "vnt-info",
         "vnt-dialog",
         "vnt-save",
+        "vnt-history",
         "vnt-preload"
     ],
     "systems": [
