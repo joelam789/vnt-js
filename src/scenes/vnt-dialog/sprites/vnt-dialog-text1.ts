@@ -119,6 +119,8 @@ export class SceneDialogSpriteDialogMsg1 {
         let chatbox = spr.scene.sprites["vnt-dialog-box1"];
         let cursor = spr.scene.sprites["vnt-dialog-cursor1"];
         if (chatbox && cursor) {
+            let vntSys: any = spr.scene.sys("vnt");
+            if (vntSys && vntSys.markCurrentLineRead) vntSys.markCurrentLineRead();
             //console.log("onDisplayDone - ", spr.custom);
             if (chatbox.custom && chatbox.custom.more) {
                 chatbox.custom.status = "more";

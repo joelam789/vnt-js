@@ -41,6 +41,9 @@ export class SceneDialogSpriteDialogBox1 {
             if (vntSys && vntSys.appendDialogHistory) {
                 vntSys.appendDialogHistory(speaker ? speaker : "", words);
             }
+            if (vntSys && vntSys.onDialogOpen) {
+                vntSys.onDialogOpen(plotspr);
+            }
             let skipping = vntSys && vntSys.isSkipping && vntSys.isSkipping();
 
             //let history = chatmsg.custom.history ? chatmsg.custom.history : "";

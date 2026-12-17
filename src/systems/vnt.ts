@@ -22,6 +22,12 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	autoWaitedVoice: boolean = false;
 	autoKeyDown: boolean = false;
 	autoVoiceDelay: number = 600;
+	readStorageKey: string = "";
+	readRecords: { [plotKey: string]: number } = {};
+	currentPlotKey: string = "";
+	plotLineIndex: number = -1;
+	currentLineRead: boolean = false;
+	pendingPlot: boolean = false;
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -32,6 +38,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	init(game: OGE2D.Game): boolean {
 		//this.clearSavedRecords();
 		this.profile = game.components.vnt;
+		this.readStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-read-lines";
+		this.loadReadRecords();
 		console.log("vnt system is loaded successfully");
 		return true;
 	}
@@ -49,6 +57,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.autoElapsed = 0;
 		this.autoWaitedVoice = false;
 		this.autoKeyDown = false;
+		this.currentPlotKey = "";
+		this.plotLineIndex = -1;
+		this.currentLineRead = false;
+		this.pendingPlot = false;
 		this.holdon = false;
 		this.scene = scene;
 		this.gamepad = scene.systems["gamepad"];
@@ -75,6 +87,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!sprite || sprite.template != "vnt-plot") return;
 		// Save points restart a plot from its beginning, so plot history resets here.
 		this.clearPlotHistory();
+		this.pendingPlot = false;
+		this.currentPlotKey = this.getPlotKey(sprite);
+		this.plotLineIndex = -1;
 	}
 
 	// Called by the engine when any sprite becomes inactive.
@@ -82,6 +97,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!sprite || sprite.template != "vnt-plot") return;
 		// Finished (or aborted) plot: fold its lines into scene history.
 		this.commitPlotHistory();
+		if (this.currentPlotKey === this.getPlotKey(sprite)) {
+			this.currentPlotKey = "";
+			this.plotLineIndex = -1;
+		}
 	}
 
 	ensureHistory() {
@@ -137,8 +156,90 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		return this.skipMode || this.skipHold;
 	}
 
+	isSkipUnreadAllowed(): boolean {
+		let prof = (this.scene && this.scene.game && this.scene.game.components && this.scene.game.components["vnt"]) || this.profile;
+		return !!(prof && prof.skipUnread === true);
+	}
+
+	setSkipUnread(enabled: boolean) {
+		let val = !!enabled;
+		if (this.profile) this.profile.skipUnread = val;
+		if (this.scene && this.scene.game && this.scene.game.components && this.scene.game.components["vnt"]) {
+			this.scene.game.components["vnt"].skipUnread = val;
+		}
+	}
+
+	private getPlotKey(plotspr: any): string {
+		let sceneName = plotspr && plotspr.scene ? plotspr.scene.name : (this.scene ? this.scene.name : "");
+		let plotName = plotspr ? plotspr.name : "";
+		return sceneName && plotName ? (sceneName + ":" + plotName) : "";
+	}
+
+	private loadReadRecords() {
+		this.readRecords = {};
+		if (!this.readStorageKey) return;
+		try {
+			let raw = localStorage.getItem(this.readStorageKey);
+			if (raw) {
+				let parsed = JSON.parse(raw);
+				if (parsed && typeof parsed === "object") this.readRecords = parsed;
+			}
+		} catch (e) { /* ignore corrupt storage */ }
+	}
+
+	private saveReadRecords() {
+		if (!this.readStorageKey) return;
+		try {
+			localStorage.setItem(this.readStorageKey, JSON.stringify(this.readRecords));
+		} catch (e) { /* ignore quota errors */ }
+	}
+
+	clearReadRecords() {
+		this.readRecords = {};
+		this.currentLineRead = false;
+		if (this.readStorageKey) localStorage.removeItem(this.readStorageKey);
+	}
+
+	isLineRead(plotKey: string, lineIndex: number): boolean {
+		if (!plotKey || lineIndex < 0) return false;
+		let maxIdx = this.readRecords[plotKey];
+		return typeof maxIdx === "number" && lineIndex <= maxIdx;
+	}
+
+	canSkipCurrentLine(): boolean {
+		if (this.isSkipUnreadAllowed()) return true;
+		// Between plots or before the new plot's first dialog.open(), allow skip to
+		// stay active; onDialogOpen() will stop it if line 0 is unread.
+		if (this.plotLineIndex < 0) return true;
+		return this.currentLineRead;
+	}
+
+	onDialogOpen(plotspr: any) {
+		let key = this.getPlotKey(plotspr);
+		if (key !== this.currentPlotKey) {
+			this.currentPlotKey = key;
+			this.plotLineIndex = -1;
+		}
+		this.plotLineIndex++;
+		this.currentLineRead = this.isLineRead(key, this.plotLineIndex);
+		if (this.isSkipping() && !this.canSkipCurrentLine()) {
+			this.stopSkip();
+		}
+	}
+
+	markCurrentLineRead() {
+		if (!this.currentPlotKey || this.plotLineIndex < 0) return;
+		let prev = this.readRecords[this.currentPlotKey];
+		if (typeof prev !== "number" || this.plotLineIndex > prev) {
+			this.readRecords[this.currentPlotKey] = this.plotLineIndex;
+			this.saveReadRecords();
+		}
+		this.currentLineRead = true;
+	}
+
 	setSkip(enabled: boolean) {
 		let next = !!enabled;
+		if (next && this.isTalking() && !this.canSkipCurrentLine()) return;
 		if (next === this.skipMode) return;
 		this.skipMode = next;
 		this.skipElapsed = 0;
@@ -190,7 +291,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
 			|| this.isAnswering()
-			|| !this.getActivePlotName();
+			|| (!this.getActivePlotName() && !this.pendingPlot)
+			|| (this.isTalking() && !this.canSkipCurrentLine());
 		let vtrans: any = scene ? scene.systems["vtrans"] : null;
 		if (vtrans && vtrans.isWorking && vtrans.isWorking()) blocked = true;
 		if (this.profile && this.profile.controllable === false) blocked = true;
@@ -214,7 +316,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			tweenCls.tick(Math.max(time * 10, 200), false);
 		}
 
-		if (this.isTalking()) {
+		if (this.isTalking() && this.plotLineIndex >= 0) {
 			let chatbox: any = this.dialog;
 			let status = chatbox && chatbox.custom ? chatbox.custom.status : "";
 			if (status === "open") {
@@ -302,7 +404,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
 			|| this.isAnswering()
-			|| !this.getActivePlotName();
+			|| (!this.getActivePlotName() && !this.pendingPlot);
 		let vtrans: any = scene ? scene.systems["vtrans"] : null;
 		if (vtrans && vtrans.isWorking && vtrans.isWorking()) blocked = true;
 		if (this.profile && this.profile.controllable === false) blocked = true;
@@ -320,7 +422,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 		if (!this.autoMode) return;
 
-		if (!this.isTalking()) {
+		if (!this.isTalking() || this.plotLineIndex < 0) {
 			this.autoElapsed = 0;
 			this.autoWaitedVoice = false;
 			return;
@@ -363,7 +465,14 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	openPlot(plotName) {
-		this.scene.timeout(50, () => this.scene.spr(plotName).active = true);
+		let targetScene = this.scene;
+		if (!targetScene) return;
+		this.pendingPlot = true;
+		targetScene.timeout(50, () => {
+			this.pendingPlot = false;
+			let spr = targetScene.spr(plotName);
+			if (spr) spr.active = true;
+		});
 	}
 
 	closeAllPlots() {
@@ -508,6 +617,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !oldOne) return;
 		this.stopSkip();
 		this.stopAuto();
+		this.pendingPlot = false;
+		this.currentPlotKey = "";
+		this.plotLineIndex = -1;
+		this.currentLineRead = false;
 		if (oldOne.scene && oldOne.scene != this.scene.name) {
 			this.stopBgm();
 			this.closeAllPlots();
@@ -873,7 +986,13 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	playVoice(voiceName: string) {
-		if (this.isSkipping()) return;
+		// playVoice runs right before the next dialog.open; keep voice if the
+		// upcoming line is unread and skip is about to stop on it.
+		if (this.isSkipping()) {
+			if (this.isSkipUnreadAllowed() || this.isLineRead(this.currentPlotKey, this.plotLineIndex + 1)) {
+				return;
+			}
+		}
 		if (this.scene && this.vnt && voiceName) {
 			if (this.vnt.voice && this.vnt.voice != voiceName) {
 				this.scene.game.lib("audio").sounds[this.vnt.voice].stop();
