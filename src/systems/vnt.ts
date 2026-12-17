@@ -17,6 +17,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	skipHold: boolean = false;
 	skipElapsed: number = 0;
 	skipInterval: number = 60;
+	autoMode: boolean = false;
+	autoElapsed: number = 0;
+	autoWaitedVoice: boolean = false;
+	autoKeyDown: boolean = false;
+	autoVoiceDelay: number = 600;
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -40,6 +45,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.skipMode = false;
 		this.skipHold = false;
 		this.skipElapsed = 0;
+		this.autoMode = false;
+		this.autoElapsed = 0;
+		this.autoWaitedVoice = false;
+		this.autoKeyDown = false;
 		this.holdon = false;
 		this.scene = scene;
 		this.gamepad = scene.systems["gamepad"];
@@ -57,6 +66,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			else this.vnt.times += 1;
 			this.ensureHistory();
 			this.updateSkipButtonState();
+			this.updateAutoButtonState();
 		}
 	}
 
@@ -120,6 +130,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	update(scene: OGE2D.Scene, time: number) {
 		this.handleKeyboard(scene);
 		this.updateSkip(scene, time);
+		this.updateAuto(scene, time);
 	}
 
 	isSkipping(): boolean {
@@ -148,6 +159,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	private onSkipStarted() {
+		this.stopAuto();
 		this.stopVoice();
 		this.updateSkipButtonState();
 	}
@@ -224,11 +236,125 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	isAuto(): boolean {
+		return this.autoMode;
+	}
+
+	setAuto(enabled: boolean) {
+		let next = !!enabled;
+		if (next === this.autoMode) return;
+		if (next) this.stopSkip();
+		this.autoMode = next;
+		this.autoElapsed = 0;
+		this.autoWaitedVoice = false;
+		this.updateAutoButtonState();
+	}
+
+	toggleAuto() {
+		this.setAuto(!this.autoMode);
+	}
+
+	stopAuto() {
+		if (!this.autoMode) {
+			this.autoElapsed = 0;
+			this.autoWaitedVoice = false;
+			return;
+		}
+		this.autoMode = false;
+		this.autoElapsed = 0;
+		this.autoWaitedVoice = false;
+		this.updateAutoButtonState();
+	}
+
+	private isVoicePlaying(): boolean {
+		if (!this.scene || !this.vnt || !this.vnt.voice) return false;
+		let audio = this.scene.game ? this.scene.game.lib("audio") : null;
+		let sound: any = audio && audio.sounds ? audio.sounds[this.vnt.voice] : null;
+		if (!sound) return false;
+		if (typeof sound.isPlaying === "function") return sound.isPlaying();
+		return !!(sound._gains && sound._gains.size > 0);
+	}
+
+	private getAutoDelay(scene: OGE2D.Scene): number {
+		let textLen = 0;
+		let chatmsg = scene ? scene.sprites["vnt-dialog-text1"] : null;
+		let items = chatmsg && chatmsg.code ? chatmsg.code.current : null;
+		if (items && items.length > 0) {
+			for (let item of items) {
+				if (item && item.content) textLen += item.content.length;
+			}
+		}
+		return Math.min(5000, Math.max(1000, 800 + textLen * 50));
+	}
+
+	private updateAutoButtonState() {
+		if (!this.scene) return;
+		let btn = this.scene.spr("vnt-button-auto1");
+		let btnObj = btn && btn.get("display") ? btn.get("display").object : null;
+		if (!btnObj || !btnObj.style) return;
+		let active = this.isAuto();
+		btnObj.style.fill = active ? "#0066cc" : "#000000";
+		btnObj.style.fontWeight = active ? "bold" : "normal";
+	}
+
+	private updateAuto(scene: OGE2D.Scene, time: number) {
+		let blocked = !scene || scene.paused
+			|| (this.savebox && this.savebox.active)
+			|| (this.histbox && this.histbox.active)
+			|| this.isAnswering()
+			|| !this.getActivePlotName();
+		let vtrans: any = scene ? scene.systems["vtrans"] : null;
+		if (vtrans && vtrans.isWorking && vtrans.isWorking()) blocked = true;
+		if (this.profile && this.profile.controllable === false) blocked = true;
+
+		let aDown = !!(this.keyboard && this.keyboard.keys
+			&& (this.keyboard.keys["a"] || this.keyboard.keys["A"]));
+		if (aDown && !this.autoKeyDown && !blocked && this.isTalking()) {
+			this.toggleAuto();
+		}
+		this.autoKeyDown = aDown;
+
+		if (blocked || this.isSkipping()) {
+			this.stopAuto();
+			return;
+		}
+		if (!this.autoMode) return;
+
+		if (!this.isTalking()) {
+			this.autoElapsed = 0;
+			this.autoWaitedVoice = false;
+			return;
+		}
+
+		let chatbox: any = this.dialog;
+		let status = chatbox && chatbox.custom ? chatbox.custom.status : "";
+		if (status !== "done") {
+			this.autoElapsed = 0;
+			this.autoWaitedVoice = false;
+			return;
+		}
+
+		if (this.isVoicePlaying()) {
+			this.autoWaitedVoice = true;
+			this.autoElapsed = 0;
+			return;
+		}
+
+		let delay = this.autoWaitedVoice ? this.autoVoiceDelay : this.getAutoDelay(scene);
+		this.autoElapsed += time;
+		if (this.autoElapsed >= delay) {
+			this.autoElapsed = 0;
+			this.autoWaitedVoice = false;
+			chatbox.code.next();
+		}
+	}
+
 	onSceneMapClick(scene, event) {
         //let pos = event.data.getLocalPosition(scene.components["display"].object);
         //console.log("scene onPointerdown: " + scene.name + " - x=" + pos.x + " , y=" + pos.y);
-		if (this.isSkipping()) {
+		if (this.isSkipping() || this.isAuto()) {
 			this.stopSkip();
+			this.stopAuto();
 			return;
 		}
         if (this.dialog && this.dialog.active) {
@@ -381,6 +507,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		//console.log(oldOne);
 		if (!this.scene || !oldOne) return;
 		this.stopSkip();
+		this.stopAuto();
 		if (oldOne.scene && oldOne.scene != this.scene.name) {
 			this.stopBgm();
 			this.closeAllPlots();
@@ -495,7 +622,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	showSaveLoad(wantToSave: boolean = true, visible: boolean = true) {
 		let total = 4;
-		if (visible) this.stopSkip();
+		if (visible) {
+			this.stopSkip();
+			this.stopAuto();
+		}
 		if (this.scene && this.savebox && visible) {
 			this.loadsave = !wantToSave;
 			if (wantToSave) this.screenshot();
@@ -536,6 +666,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (visible && this.histbox.active) return;
 		if (visible) {
 			this.stopSkip();
+			this.stopAuto();
 			this.histPages = [];
 			this.histPage = -1;
 			this.histTextCache = "";
@@ -857,8 +988,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			}
 		}
 		if (act && !this.holdon) {
-			if (this.isSkipping()) {
+			if (this.isSkipping() || this.isAuto()) {
 				this.stopSkip();
+				this.stopAuto();
 				this.holdon = true;
 				scene.timeout(200, () => this.holdon = false);
 			} else if (talking) {

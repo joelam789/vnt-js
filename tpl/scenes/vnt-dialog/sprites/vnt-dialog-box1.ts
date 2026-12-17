@@ -206,8 +206,11 @@ export class SceneDialogSpriteDialogBox1 {
         let pos = event.data.getLocalPosition(spr.get("display").object);
         if (pos.y > 130 && pos.x < 540) return; // event.stopped not work for parent...
         let vntSys: any = spr.scene.sys("vnt");
-        if (vntSys && vntSys.isSkipping && vntSys.isSkipping()) {
-            vntSys.stopSkip();
+        let skipping = vntSys && vntSys.isSkipping && vntSys.isSkipping();
+        let autoing = vntSys && vntSys.isAuto && vntSys.isAuto();
+        if (skipping || autoing) {
+            if (vntSys.stopSkip) vntSys.stopSkip();
+            if (vntSys.stopAuto) vntSys.stopAuto();
             return;
         }
         this.next();
