@@ -13,6 +13,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	histPages: Array<string> = [];
 	histPage: number = -1;
 	histTextCache: string = "";
+	skipMode: boolean = false;
+	skipHold: boolean = false;
+	skipElapsed: number = 0;
+	skipInterval: number = 60;
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -33,6 +37,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.histPages = [];
 		this.histPage = -1;
 		this.histTextCache = "";
+		this.skipMode = false;
+		this.skipHold = false;
+		this.skipElapsed = 0;
 		this.holdon = false;
 		this.scene = scene;
 		this.gamepad = scene.systems["gamepad"];
@@ -49,6 +56,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			if (!this.vnt.times) this.vnt.times = 1;
 			else this.vnt.times += 1;
 			this.ensureHistory();
+			this.updateSkipButtonState();
 		}
 	}
 
@@ -111,11 +119,118 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	update(scene: OGE2D.Scene, time: number) {
 		this.handleKeyboard(scene);
+		this.updateSkip(scene, time);
+	}
+
+	isSkipping(): boolean {
+		return this.skipMode || this.skipHold;
+	}
+
+	setSkip(enabled: boolean) {
+		let next = !!enabled;
+		if (next === this.skipMode) return;
+		this.skipMode = next;
+		this.skipElapsed = 0;
+		if (this.isSkipping()) this.onSkipStarted();
+		else this.onSkipEnded();
+	}
+
+	toggleSkip() {
+		this.setSkip(!this.skipMode);
+	}
+
+	stopSkip() {
+		let wasSkipping = this.isSkipping();
+		this.skipMode = false;
+		this.skipHold = false;
+		this.skipElapsed = 0;
+		if (wasSkipping) this.onSkipEnded();
+	}
+
+	private onSkipStarted() {
+		this.stopVoice();
+		this.updateSkipButtonState();
+	}
+
+	private onSkipEnded() {
+		this.updateSkipButtonState();
+		// Restore the next-line indicator if skip stopped on a completed line.
+		if (this.scene && this.isTalking() && !this.isAnswering()) {
+			let chatbox: any = this.dialog;
+			let status = chatbox && chatbox.custom ? chatbox.custom.status : "";
+			let cursor = this.scene.sprites["vnt-dialog-cursor1"];
+			if (status === "done" && cursor) cursor.active = true;
+		}
+	}
+
+	private updateSkipButtonState() {
+		if (!this.scene) return;
+		let btn = this.scene.spr("vnt-button-skip1");
+		let btnObj = btn && btn.get("display") ? btn.get("display").object : null;
+		if (!btnObj || !btnObj.style) return;
+		let active = this.isSkipping();
+		btnObj.style.fill = active ? "#cc0000" : "#000000";
+		btnObj.style.fontWeight = active ? "bold" : "normal";
+	}
+
+	private updateSkip(scene: OGE2D.Scene, time: number) {
+		let blocked = !scene || scene.paused
+			|| (this.savebox && this.savebox.active)
+			|| (this.histbox && this.histbox.active)
+			|| this.isAnswering()
+			|| !this.getActivePlotName();
+		let vtrans: any = scene ? scene.systems["vtrans"] : null;
+		if (vtrans && vtrans.isWorking && vtrans.isWorking()) blocked = true;
+		if (this.profile && this.profile.controllable === false) blocked = true;
+
+		let wasSkipping = this.isSkipping();
+		let ctrlDown = !blocked && !!(this.keyboard && this.keyboard.keys && this.keyboard.keys["Control"]);
+		if (blocked) this.skipMode = false;
+		this.skipHold = ctrlDown;
+
+		if (!this.isSkipping()) {
+			if (wasSkipping) this.onSkipEnded();
+			this.skipElapsed = 0;
+			return;
+		}
+		if (!wasSkipping) this.onSkipStarted();
+
+		// Fast-forward active bg/portrait tweens without modifying psr parsers.
+		let tweenSys: any = scene.systems["tween"];
+		let tweenCls = tweenSys && tweenSys.getTween ? tweenSys.getTween() : null;
+		if (tweenCls && tweenCls.tick) {
+			tweenCls.tick(Math.max(time * 10, 200), false);
+		}
+
+		if (this.isTalking()) {
+			let chatbox: any = this.dialog;
+			let status = chatbox && chatbox.custom ? chatbox.custom.status : "";
+			if (status === "open") {
+				let chatmsg = scene.sprites["vnt-dialog-text1"];
+				if (chatmsg && chatmsg.code) {
+					chatmsg.code.enableCurrent();
+					chatmsg.code.onDisplayDone(false);
+				}
+				this.skipElapsed = 0;
+				return;
+			}
+			if (status === "done") {
+				this.skipElapsed += time;
+				if (this.skipElapsed >= this.skipInterval) {
+					this.skipElapsed = 0;
+					chatbox.code.next();
+				}
+			}
+		}
 	}
 
 	onSceneMapClick(scene, event) {
         //let pos = event.data.getLocalPosition(scene.components["display"].object);
         //console.log("scene onPointerdown: " + scene.name + " - x=" + pos.x + " , y=" + pos.y);
+		if (this.isSkipping()) {
+			this.stopSkip();
+			return;
+		}
         if (this.dialog && this.dialog.active) {
 			this.dialog.code.next();
 		}
@@ -265,6 +380,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	restoreSnapshot(oldOne: any) {
 		//console.log(oldOne);
 		if (!this.scene || !oldOne) return;
+		this.stopSkip();
 		if (oldOne.scene && oldOne.scene != this.scene.name) {
 			this.stopBgm();
 			this.closeAllPlots();
@@ -379,6 +495,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	showSaveLoad(wantToSave: boolean = true, visible: boolean = true) {
 		let total = 4;
+		if (visible) this.stopSkip();
 		if (this.scene && this.savebox && visible) {
 			this.loadsave = !wantToSave;
 			if (wantToSave) this.screenshot();
@@ -418,6 +535,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !this.histbox) return;
 		if (visible && this.histbox.active) return;
 		if (visible) {
+			this.stopSkip();
 			this.histPages = [];
 			this.histPage = -1;
 			this.histTextCache = "";
@@ -624,6 +742,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	playVoice(voiceName: string) {
+		if (this.isSkipping()) return;
 		if (this.scene && this.vnt && voiceName) {
 			if (this.vnt.voice && this.vnt.voice != voiceName) {
 				this.scene.game.lib("audio").sounds[this.vnt.voice].stop();
@@ -738,7 +857,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			}
 		}
 		if (act && !this.holdon) {
-			if (talking) {
+			if (this.isSkipping()) {
+				this.stopSkip();
+				this.holdon = true;
+				scene.timeout(200, () => this.holdon = false);
+			} else if (talking) {
 				this.dialog.code.next();
 				this.holdon = true;
 				scene.timeout(500, () => this.holdon = false);

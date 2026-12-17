@@ -2,6 +2,7 @@ export class SceneDialogSpriteDialogMsg1 {
 
     history = [];
     current = [];
+    updateToken = 0;
 
     defaultX   = 35;
     defaultY   = 45;
@@ -9,6 +10,7 @@ export class SceneDialogSpriteDialogMsg1 {
     wordSpace  = 10;
 
     prepareCurrent(words: Array<string>, more: boolean, color: string, weight: string) {
+        this.updateToken++;
         let msgspr = (this as any).owner;
         let x = this.defaultX, y = this.defaultY;
         for (let item of this.current) item.spr.active = false;
@@ -48,6 +50,7 @@ export class SceneDialogSpriteDialogMsg1 {
     }
 
     disableCurrent() {
+        this.updateToken++;
         for (let item of this.current) {
             item.spr.active = false;
             item.spr.get("display").object.text = "";
@@ -70,11 +73,22 @@ export class SceneDialogSpriteDialogMsg1 {
         this.history = [];
     }
 
-    updateText(speed:number = 50, more: boolean = false) {
+    updateText(speed:number = 50, more: boolean = false, token?: number) {
+        if (token != undefined && token !== this.updateToken) return;
         let textSpeed = speed;
         if (!textSpeed || textSpeed < 1) textSpeed = 1;
         if (textSpeed > 100) textSpeed = 100;
         let msgspr = (this as any).owner;
+        let chatbox = msgspr.scene.sprites["vnt-dialog-box1"];
+        if (chatbox && chatbox.custom && chatbox.custom.status !== "open") return;
+        let vntSys: any = msgspr.scene.sys("vnt");
+        if (vntSys && vntSys.isSkipping && vntSys.isSkipping()) {
+            if (chatbox && chatbox.custom) chatbox.custom.more = more;
+            this.enableCurrent();
+            this.onDisplayDone(false);
+            return;
+        }
+        let curToken = this.updateToken;
         for (let i = 0; i < this.current.length; i++) {
             let item = this.current[i];
             if (item.spr) {
@@ -84,12 +98,11 @@ export class SceneDialogSpriteDialogMsg1 {
                 if (item.content.length > len) {
                     //let currentText = spr.custom.history ? spr.custom.history : "";
                     item.spr.get("display").object.text = item.content.substr(0, len+1);
-                    item.spr.scene.timeout(10 * (100/textSpeed), () => this.updateText(textSpeed, more));
+                    item.spr.scene.timeout(10 * (100/textSpeed), () => this.updateText(textSpeed, more, curToken));
                     break;
                 } else if (item.content.length == len) {
                     if (i < this.current.length - 1) continue;
                     else {
-                        let chatbox = msgspr.scene.sprites["vnt-dialog-box1"];
                         chatbox.custom.more = more;
                         this.onDisplayDone();
                     }
@@ -101,6 +114,7 @@ export class SceneDialogSpriteDialogMsg1 {
     }
 
     onDisplayDone(showCursor: boolean = true, updateHistory: boolean = true) {
+        this.updateToken++;
         let spr = (this as any).owner;
         let chatbox = spr.scene.sprites["vnt-dialog-box1"];
         let cursor = spr.scene.sprites["vnt-dialog-cursor1"];

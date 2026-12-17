@@ -31,6 +31,7 @@ export class SceneDialogSpriteDialogBox1 {
             if (!chatmsg.custom) chatmsg.custom = {};
 
             chatbox.custom.status = "open";
+            chatbox.custom.more = more;
             chatbox.custom.plot = plotspr.name;
 
             if (chatguy) chatguy.get("display").object.text = speaker ? speaker : "";
@@ -40,6 +41,7 @@ export class SceneDialogSpriteDialogBox1 {
             if (vntSys && vntSys.appendDialogHistory) {
                 vntSys.appendDialogHistory(speaker ? speaker : "", words);
             }
+            let skipping = vntSys && vntSys.isSkipping && vntSys.isSkipping();
 
             //let history = chatmsg.custom.history ? chatmsg.custom.history : "";
             //chatmsg.custom.current = words.join("\n");
@@ -48,6 +50,31 @@ export class SceneDialogSpriteDialogBox1 {
             //chatmsg.custom.content = history + chatmsg.custom.current;
 
             chatmsg.code.prepareCurrent(words, more, color, weight);
+            let token = chatmsg.code.updateToken;
+
+            if (skipping) {
+                if (tween && display) tween.clear(display);
+                if (display && chatbox.custom.posY != undefined) {
+                    display.y = chatbox.custom.posY;
+                    display.height = chatbox.custom.maxH;
+                }
+                chatbox.active = true;
+                chatmsg.active = true;
+                if (chatguy) chatguy.active = true;
+                cursor.active = false;
+                chatmsg.code.enableCurrent();
+                if (more) {
+                    // Defer so the caller's `yield sprite.plot.wait()` runs before `signal()`.
+                    plotspr.scene.timeout(0, () => {
+                        if (chatmsg.code.updateToken === token) {
+                            chatmsg.code.onDisplayDone(false);
+                        }
+                    });
+                } else {
+                    chatmsg.code.onDisplayDone(false);
+                }
+                return;
+            }
 
             let canShowAnima = !showing && tween && display && chatbox.custom.posY 
                                 && chatbox.custom.maxH && chatbox.custom.minH;
@@ -65,14 +92,15 @@ export class SceneDialogSpriteDialogBox1 {
                 tween.get(display)
                     .to({y: chatbox.custom.posY, height: chatbox.custom.maxH}, 120)
                     .call(() => {
+                        if (chatmsg.code.updateToken !== token) return;
                         chatmsg.active = true;
-                        chatmsg.code.updateText(speed, more);
+                        chatmsg.code.updateText(speed, more, token);
                         if (chatguy) chatguy.active = chatmsg.active;
                 });
             } else {
                 chatmsg.active = true;
                 if (chatguy) chatguy.active = chatmsg.active;
-                plotspr.scene.timeout(150, () => chatmsg.code.updateText(speed, more));
+                plotspr.scene.timeout(150, () => chatmsg.code.updateText(speed, more, token));
             }
 
         }
@@ -117,9 +145,11 @@ export class SceneDialogSpriteDialogBox1 {
 
             let showing = chatbox.active;
             let display = chatbox.get("display").object;
+            let vntSys: any = spr.scene.sys("vnt");
+            let skipping = vntSys && vntSys.isSkipping && vntSys.isSkipping();
             let canShowAnima = showing && tween && display && chatbox.custom.posY 
                                 && chatbox.custom.maxH && chatbox.custom.minH;
-            if (canShowAnima && needAnima) {
+            if (canShowAnima && needAnima && !skipping) {
                 tween.get(display)
                     .to({ y: chatbox.custom.posY + (chatbox.custom.maxH - chatbox.custom.minH) / 2, 
                             height: chatbox.custom.minH }, 120)
@@ -175,6 +205,11 @@ export class SceneDialogSpriteDialogBox1 {
     onPointerup(spr, event) {
         let pos = event.data.getLocalPosition(spr.get("display").object);
         if (pos.y > 130 && pos.x < 540) return; // event.stopped not work for parent...
+        let vntSys: any = spr.scene.sys("vnt");
+        if (vntSys && vntSys.isSkipping && vntSys.isSkipping()) {
+            vntSys.stopSkip();
+            return;
+        }
         this.next();
 	}
 
