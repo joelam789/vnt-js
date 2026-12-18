@@ -1,46 +1,41 @@
 ﻿
 const version = "0.0.1";
 
+function isNum(s) {
+    return s !== "" && !isNaN(Number(s));
+}
+
 exports.parse = function (content, ctx) {
     let line = Array.isArray(content) ? content[0] : content;
-    let parts = line.split(' ');
+    let parts = line.split(' ').filter(function (item) { return item.length > 0; });
     let target = parts.length > 2 ? parts[2].trim() : "";
-    if (!target) return ctx;
+    if (!target || !ctx.script) return ctx;
 
-    if (target == 'all') {
-        if (ctx.script) {
-            let code = "";
-            code += 'for (let spr of scene.spriteList) {';
-            code += 'if (!spr.template || spr.template != "vnt-img") continue;';
-            code += 'spr.active = false;';
-            code += '}'; // end for
-            ctx.script += code;
-        }
-    } else {
-        let param1 = parts.length > 3 ? parts[3].trim() : ""; // effect
-        let param2 = parts.length > 4 ? parts[4].trim() : ""; // effect param1
-        let param3 = parts.length > 5 ? parts[5].trim() : ""; // effect param2
-        if (ctx.script) {
-            let code = "if (true) {"; // so that we can "re-use" same var names
-            code += 'let oldImgName = "' + target + '";';
-            code += 'let oldImg = scene.spr(oldImgName);';
+    let p1 = parts.length > 3 ? parts[3].trim() : "";
+    let p2 = parts.length > 4 ? parts[4].trim() : "";
+    let p3 = parts.length > 5 ? parts[5].trim() : "";
+    let p4 = parts.length > 6 ? parts[6].trim() : "";
 
-            if (param1 && param1 == 'to-left-right') {
-                let startX = param2 && !isNaN(param2) ? param2 : '-200';
-                let duration = param3 && !isNaN(param3) ? param3 : '1000';
-                code += 'tween.get(oldImg.get("display").object)';
-                code += '.to({x: ' + param2 + ', alpha: 0.0}, ' + duration + ').call(() => {';
-                code += "oldImg.active = false; sprite.plot.signal(); });"
-                code += "yield sprite.plot.wait();"
+    let effect = "";
+    let duration = 0;
+    let endX = -200;
+    let ease = "";
 
-            } else { // no effect
-                code += 'oldImg.active = false;';
-            }
-            
-            code += '}'; // end if true
-            ctx.script += code;
-        }
+    if (p1 === "to-left-right") {
+        effect = "to-left-right";
+        endX = isNum(p2) ? Number(p2) : -200;
+        duration = isNum(p3) ? Math.max(0, Math.round(Number(p3))) : 1000;
+        ease = p4;
+    } else if (p1 === "fade") {
+        effect = "fade";
+        duration = isNum(p2) ? Math.max(0, Math.round(Number(p2))) : 400;
+        ease = isNum(p2) ? p3 : p2;
+    } else if (isNum(p1)) {
+        effect = "fade";
+        duration = Math.max(0, Math.round(Number(p1)));
+        ease = p2;
     }
-    
+
+    ctx.script += 'if (scene.sys("vnt").hideImg(sprite, ' + JSON.stringify(target) + ', ' + JSON.stringify(effect) + ', ' + duration + ', ' + endX + ', ' + JSON.stringify(ease) + ')) yield sprite.plot.wait("vnt-fx");';
     return ctx;
 }

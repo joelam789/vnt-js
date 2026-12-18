@@ -1,70 +1,39 @@
 ﻿
 const version = "0.0.1";
 
+function isNum(s) {
+    return s !== "" && !isNaN(Number(s));
+}
+
 exports.parse = function (content, ctx) {
     let line = Array.isArray(content) ? content[0] : content;
-    let parts = line.split(' ');
+    let parts = line.split(' ').filter(function (item) { return item.length > 0; });
     let target = parts.length > 2 ? parts[2].trim() : "";
-    if (!target) return ctx;
-    let param1 = parts.length > 3 ? parts[3].trim() : "";
-    if (ctx.script) {
+    if (!target || !ctx.script) return ctx;
 
-        let code = "";
+    let p1 = parts.length > 3 ? parts[3].trim() : "";
+    let p2 = parts.length > 4 ? parts[4].trim() : "";
+    let p3 = parts.length > 5 ? parts[5].trim() : "";
 
-        if (target && target == "none") {
+    let duration = null; // null => default (1000 when switching bg, 0 when empty/none)
+    let ease = "";
+    let fadeWhenEmpty = false;
 
-            code += 'scene.sys("vnt").hideAllBgs();';
-
-        } else {
-
-            code += "if (true) {"; // so that we can "re-use" same var names
-            code += 'let oldBgName = scene.sys("vnt").getBackgroundImageName();';
-            code += 'let newBgName = "' + target + '";';
-            //code += 'console.log(oldBgName, newBgName);';
-            code += 'if (oldBgName && oldBgName != newBgName) { ';
-            code += 'scene.sys("vnt").setBackgroundImageName(newBgName);';
-            // fade out
-            if (!param1 || param1 != "no-effect") {
-                // fade-out current bg by default
-                code += 'if (scene.spr(oldBgName).active) { ';
-                //code += 'console.log("fade out old one - " + oldBgName);';
-                code += 'scene.spr(oldBgName).get("display").object.alpha = 1.0;';
-                code += 'tween.get(scene.spr(oldBgName).get("display").object)';
-                code += '.to({alpha: 0.0}, 1000).call(';
-                code += '() => scene.spr(oldBgName).active = false);';
-                code += '}'; // end if old bg is active
-            } else {
-                code += 'scene.spr(oldBgName).active = false;';
-            }
-            // fade in
-            if (!param1 || param1 != "no-effect") {
-                // fade-in target bg by default
-                code += 'if (!scene.spr(newBgName).active) { ';
-                //code += 'console.log("fade in new one - " + newBgName);';
-                code += 'scene.spr(newBgName).active = true;';
-                code += 'scene.spr(newBgName).get("display").object.alpha = 0.0;';
-                code += 'tween.get(scene.spr(newBgName).get("display").object)';
-                code += '.to({alpha: 1.0}, 1000).call(';
-                code += '() => sprite.plot.signal());';
-                code += "yield sprite.plot.wait();"
-                code += '} else {'; // end if new bg is not active
-                code += 'scene.spr(newBgName).active = true;';
-                code += 'scene.spr(newBgName).get("display").object.alpha = 1.0;';
-                code += '}';
-            } else {
-                code += 'scene.spr(newBgName).active = true;';
-                code += 'scene.spr(newBgName).get("display").object.alpha = 1.0;';
-            }
-            //code += 'scene.sys("vnt").setBackgroundImageName(newBgName);';
-            code += '} else {'; // end if oldBgName != newBgName 
-            code += 'scene.spr(newBgName).active = true;';
-            code += 'scene.spr(newBgName).get("display").object.alpha = 1.0;';
-            code += 'scene.sys("vnt").setBackgroundImageName(newBgName);';
-            code += '}}';
-
-        }
-
-        ctx.script += code;
+    if (p1 === "no-effect") {
+        duration = 0;
+    } else if (p1 === "fade") {
+        duration = isNum(p2) ? Math.max(0, Math.round(Number(p2))) : 1000;
+        ease = isNum(p2) ? p3 : p2;
+        fadeWhenEmpty = true;
+    } else if (isNum(p1)) {
+        duration = Math.max(0, Math.round(Number(p1)));
+        ease = p2;
+        fadeWhenEmpty = duration > 0;
     }
+
+    let durArg = duration === null ? "undefined" : String(duration);
+    let easeArg = ease ? JSON.stringify(ease) : '""';
+    let code = 'if (scene.sys("vnt").showBg(sprite, ' + JSON.stringify(target) + ', ' + durArg + ', ' + easeArg + ', ' + (fadeWhenEmpty ? "true" : "false") + ')) yield sprite.plot.wait("vnt-fx");';
+    ctx.script += code;
     return ctx;
 }

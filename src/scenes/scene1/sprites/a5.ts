@@ -7,18 +7,7 @@ export class GamePlot {
         scene.sys("vnt").snapshot();
         dialog.open(sprite, "Cindy Lam", ["Bingo! I like comic books best!", ]);
         yield sprite.plot.wait();
-        if (true) {
-            let oldImgName = "miki2";
-            let oldImg = scene.spr(oldImgName);
-            tween.get(oldImg.get("display").object).to({
-                x: 60,
-                alpha: 0.0
-            }, 400).call(() => {
-                oldImg.active = false;
-                sprite.plot.signal();
-            });
-            yield sprite.plot.wait();
-        }
+        if (scene.sys("vnt").hideImg(sprite, "miki2", "to-left-right", 400, 60, "easeIn")) yield sprite.plot.wait("vnt-fx");
         dialog.open(sprite, "", ["... ...", ]);
         yield sprite.plot.wait();
         dialog.open(sprite, "", ["Okay, this is the ending... for now", ]);

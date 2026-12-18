@@ -1,44 +1,38 @@
 ﻿
 const version = "0.0.1";
 
+function isNum(s) {
+    return s !== "" && !isNaN(Number(s));
+}
+
 exports.parse = function (content, ctx) {
     let line = Array.isArray(content) ? content[0] : content;
-    let parts = line.split(' ');
+    let parts = line.split(' ').filter(function (item) { return item.length > 0; });
     let keyword1 = parts.length > 2 ? parts[2].trim() : "";
-    if (keyword1 != 'from') return ctx;
-    let target1 = parts.length > 3 ? parts[3].trim() : ""; // old one
+    if (keyword1 !== "from") return ctx;
+    let target1 = parts.length > 3 ? parts[3].trim() : "";
     if (!target1) return ctx;
     let keyword2 = parts.length > 4 ? parts[4].trim() : "";
-    if (keyword2 != 'to') return ctx;
-    let target2 = parts.length > 5 ? parts[5].trim() : ""; // new one
-    if (!target2) return ctx;
+    if (keyword2 !== "to") return ctx;
+    let target2 = parts.length > 5 ? parts[5].trim() : "";
+    if (!target2 || !ctx.script) return ctx;
 
-    let param1 = parts.length > 6 ? parts[6].trim() : ""; // effect
-    if (ctx.script) {
-        let code = "if (true) {"; // so that we can "re-use" same var names
-        code += 'let oldImgName = "' + target1 + '";';
-        code += 'let oldImg = scene.spr(oldImgName);';
-        code += 'let newImgName = "' + target2 + '";';
-        code += 'let newImg = scene.spr(newImgName);';
-        code += 'newImg.active = true;';
-        code += 'newImg.get("display").object.x = oldImg.get("display").object.x;';
-        code += 'newImg.get("display").object.y = oldImg.get("display").object.y;';
-        if (!param1 || param1 != 'no-effect') {
-            code += 'oldImg.get("display").object.alpha = 1.0;';
-            code += 'newImg.get("display").object.alpha = 0.0;';
-            code += 'tween.get(oldImg.get("display").object)';
-            code += '.to({alpha: 0.0}, 1000).call(() => oldImg.active = false);';
-            code += 'tween.get(newImg.get("display").object)';
-            code += '.to({alpha: 1.0}, 1000).call(() => sprite.plot.signal());';
-            code += "yield sprite.plot.wait();"
-        } else {
-            code += 'newImg.get("display").object.alpha = 1.0;';
-            code += 'oldImg.active = false;';
-        }
-        
-        code += '}'; // end if true
-        ctx.script += code;
+    let p1 = parts.length > 6 ? parts[6].trim() : "";
+    let p2 = parts.length > 7 ? parts[7].trim() : "";
+    let p3 = parts.length > 8 ? parts[8].trim() : "";
+
+    let duration = 1000;
+    let ease = "";
+    if (p1 === "no-effect") {
+        duration = 0;
+    } else if (p1 === "fade") {
+        duration = isNum(p2) ? Math.max(0, Math.round(Number(p2))) : 1000;
+        ease = isNum(p2) ? p3 : p2;
+    } else if (isNum(p1)) {
+        duration = Math.max(0, Math.round(Number(p1)));
+        ease = p2;
     }
-    
+
+    ctx.script += 'if (scene.sys("vnt").changeImg(sprite, ' + JSON.stringify(target1) + ', ' + JSON.stringify(target2) + ', ' + duration + ', ' + JSON.stringify(ease) + ')) yield sprite.plot.wait("vnt-fx");';
     return ctx;
 }

@@ -37,6 +37,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	uiRestoreTime: number = 0;
 	activeSounds: Array<string> = [];
 	activeSoundScales: any = {};
+	waitTimer: { sprite: any, remaining: number } = null;
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -64,6 +65,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.histbox = null;
 		this.settingsbox = null;
 		this.settingsBackup = null;
+		this.waitTimer = null;
 		this.histPages = [];
 		this.histPage = -1;
 		this.histTextCache = "";
@@ -174,6 +176,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.updateEscape(scene);
 		this.updateUiHide(scene);
 		this.updateSkip(scene, time);
+		this.updateWait(scene, time);
 		this.updateAuto(scene, time);
 	}
 
@@ -685,6 +688,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			return;
 		}
 
+		if (this.waitTimer) {
+			this.autoElapsed = 0;
+			return;
+		}
+
 		let baseDelay = this.autoWaitedVoice ? this.autoVoiceDelay : this.getAutoDelay(scene);
 		let delay = baseDelay / this.getAutoSpeed();
 		this.autoElapsed += time;
@@ -865,6 +873,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		//console.log(oldOne);
 		if (!this.scene || !oldOne) return;
 		this.setUiHidden(false);
+		this.waitTimer = null;
 		this.stopSound();
 		this.stopSkip();
 		this.stopAuto();
@@ -1374,6 +1383,226 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.vnt) this.vnt.bg = "";
 	}
 
+	private resolveEase(name?: string): any {
+		let cjs: any = (window as any).createjs;
+		let ease: any = cjs && cjs.Ease ? cjs.Ease : null;
+		if (!ease) return undefined;
+		if (!name || name === "easeInOut" || name === "quadInOut") return ease.quadInOut;
+		if (name === "linear") return ease.linear;
+		if (name === "easeIn" || name === "quadIn") return ease.quadIn;
+		if (name === "easeOut" || name === "quadOut") return ease.quadOut;
+		if (name === "cubicOut") return ease.cubicOut;
+		if (name === "cubicIn") return ease.cubicIn;
+		if (name === "cubicInOut") return ease.cubicInOut;
+		if (ease[name]) return ease[name];
+		return ease.quadInOut;
+	}
+
+	private bringToFrontInLayer(obj: any, layerName: string) {
+		if (!obj || !this.scene) return;
+		if (obj.parent && obj.parent.setChildIndex && obj.parent.children) {
+			let idx = obj.parent.children.indexOf(obj);
+			if (idx >= 0 && idx < obj.parent.children.length - 1) {
+				obj.parent.setChildIndex(obj, obj.parent.children.length - 1);
+			}
+		}
+		let disp: any = this.scene.components ? this.scene.components["display"] : null;
+		let layer: any = disp && disp.renderLayers ? disp.renderLayers[layerName] : null;
+		if (layer && typeof layer.detach === "function" && typeof layer.attach === "function") {
+			let list = layer.renderLayerChildren;
+			if (list && list.indexOf(obj) >= 0) {
+				layer.detach(obj);
+				layer.attach(obj);
+			}
+		}
+	}
+
+	private signalFx(plotspr: any) {
+		if (plotspr && plotspr.active && plotspr.plot) {
+			plotspr.plot.signal("vnt-fx");
+		}
+	}
+
+	showBg(plotspr: any, target: string, duration?: number, easeName?: string, fadeWhenEmpty: boolean = false): boolean {
+		if (!this.scene || !target) return false;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+
+		if (target === "none") {
+			let ms = duration != undefined ? Math.max(0, duration) : 0;
+			let activeBgs = [];
+			for (let spr of this.scene.spriteList) {
+				if (spr.template === "vnt-bg" && spr.active) activeBgs.push(spr);
+			}
+			this.setBackgroundImageName("");
+			if (activeBgs.length <= 0 || ms <= 0 || !tween || skip) {
+				for (let spr of activeBgs) spr.active = false;
+				return false;
+			}
+			let ease = this.resolveEase(easeName);
+			let left = activeBgs.length;
+			for (let spr of activeBgs) {
+				let obj = spr.get("display").object;
+				tween.get(obj).to({ alpha: 0.0 }, ms, ease).call(() => {
+					spr.active = false;
+					obj.alpha = 1.0;
+					left--;
+					if (left <= 0) this.signalFx(plotspr);
+				});
+			}
+			return true;
+		}
+
+		let newBg = this.scene.spr(target);
+		if (!newBg) return false;
+		let newObj = newBg.get("display").object;
+		let oldBgName = this.getBackgroundImageName();
+		let oldBg = (oldBgName && oldBgName !== target) ? this.scene.spr(oldBgName) : null;
+		let hasOld = !!(oldBg && oldBg.active);
+		this.setBackgroundImageName(target);
+
+		let ms = duration != undefined ? Math.max(0, duration) : (hasOld ? 1000 : 0);
+		if (!hasOld && !fadeWhenEmpty) ms = 0;
+
+		if (ms <= 0 || !tween || skip) {
+			if (oldBg) oldBg.active = false;
+			newBg.active = true;
+			newObj.alpha = 1.0;
+			return false;
+		}
+
+		let ease = this.resolveEase(easeName);
+		newBg.active = true;
+		if (hasOld) {
+			// Keep oldBg opaque underneath and fade newBg in on top to avoid stage bleed-through.
+			let oldObj = oldBg.get("display").object;
+			tween.get(oldObj);
+			oldObj.alpha = 1.0;
+			this.bringToFrontInLayer(newObj, "bg");
+		}
+		newObj.alpha = 0.0;
+		tween.get(newObj).to({ alpha: 1.0 }, ms, ease).call(() => {
+			if (oldBg) oldBg.active = false;
+			this.signalFx(plotspr);
+		});
+		return true;
+	}
+
+	showImg(plotspr: any, target: string, x: number, y: number, effect: string = "", duration: number = 0, startX: number = 0, easeName?: string): boolean {
+		if (!this.scene || !target) return false;
+		let newImg = this.scene.spr(target);
+		if (!newImg) return false;
+		let obj = newImg.get("display").object;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+		newImg.active = true;
+
+		if (ms <= 0 || !tween || skip || !effect) {
+			tween && tween.get(obj);
+			obj.alpha = 1.0;
+			obj.x = x;
+			obj.y = y;
+			return false;
+		}
+
+		let ease = this.resolveEase(easeName);
+		if (effect === "from-left-right") {
+			obj.alpha = 0.0;
+			obj.x = startX;
+			obj.y = y;
+			tween.get(obj).to({ x: x, alpha: 1.0 }, ms, ease).call(() => this.signalFx(plotspr));
+			return true;
+		} else if (effect === "fade") {
+			obj.alpha = 0.0;
+			obj.x = x;
+			obj.y = y;
+			tween.get(obj).to({ alpha: 1.0 }, ms, ease).call(() => this.signalFx(plotspr));
+			return true;
+		}
+
+		obj.alpha = 1.0;
+		obj.x = x;
+		obj.y = y;
+		return false;
+	}
+
+	changeImg(plotspr: any, oldName: string, newName: string, duration: number = 1000, easeName?: string): boolean {
+		if (!this.scene || !oldName || !newName) return false;
+		let oldImg = this.scene.spr(oldName);
+		let newImg = this.scene.spr(newName);
+		if (!oldImg || !newImg) return false;
+		let oldObj = oldImg.get("display").object;
+		let newObj = newImg.get("display").object;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+
+		newImg.active = true;
+		newObj.x = oldObj.x;
+		newObj.y = oldObj.y;
+
+		if (oldName === newName || ms <= 0 || !tween || skip) {
+			tween && tween.get(oldObj);
+			tween && tween.get(newObj);
+			newObj.alpha = 1.0;
+			if (oldName !== newName) oldImg.active = false;
+			return false;
+		}
+
+		let ease = this.resolveEase(easeName);
+		oldObj.alpha = 1.0;
+		newObj.alpha = 0.0;
+		tween.get(oldObj).to({ alpha: 0.0 }, ms, ease).call(() => {
+			oldImg.active = false;
+			oldObj.alpha = 1.0;
+		});
+		tween.get(newObj).to({ alpha: 1.0 }, ms, ease).call(() => this.signalFx(plotspr));
+		return true;
+	}
+
+	hideImg(plotspr: any, target: string, effect: string = "", duration: number = 0, endX: number = -200, easeName?: string): boolean {
+		if (!this.scene || !target) return false;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+
+		let targets = [];
+		if (target === "all") {
+			for (let spr of this.scene.spriteList) {
+				if (spr.template === "vnt-img" && spr.active) targets.push(spr);
+			}
+		} else {
+			let spr = this.scene.spr(target);
+			if (spr && spr.active) targets.push(spr);
+		}
+		if (targets.length <= 0) return false;
+
+		if (ms <= 0 || !tween || skip || !effect) {
+			for (let spr of targets) {
+				let obj = spr.get("display").object;
+				tween && tween.get(obj);
+				spr.active = false;
+				obj.alpha = 1.0;
+			}
+			return false;
+		}
+
+		let ease = this.resolveEase(easeName);
+		let left = targets.length;
+		for (let spr of targets) {
+			let obj = spr.get("display").object;
+			let props: any = effect === "to-left-right" ? { x: endX, alpha: 0.0 } : { alpha: 0.0 };
+			tween.get(obj).to(props, ms, ease).call(() => {
+				spr.active = false;
+				obj.alpha = 1.0;
+				left--;
+				if (left <= 0) this.signalFx(plotspr);
+			});
+		}
+		return true;
+	}
+
 	private clampVolume(volume: number): number {
 		if (typeof volume !== "number" || isNaN(volume)) return 1.0;
 		return volume < 0 ? 0 : (volume > 1 ? 1 : volume);
@@ -1437,6 +1666,52 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			let audio = this.scene.game ? this.scene.game.lib("audio") : null;
 			let sound = audio && audio.sounds ? audio.sounds[this.vnt.voice] : null;
 			if (sound) sound.volume = val;
+		}
+	}
+
+	private canSkipWait(plotspr: any): boolean {
+		if (!this.isSkipping()) return false;
+		if (this.isSkipUnreadAllowed()) return true;
+		let key = plotspr ? this.getPlotKey(plotspr) : this.currentPlotKey;
+		let nextIdx = key === this.currentPlotKey ? this.plotLineIndex + 1 : 0;
+		return this.isLineRead(key, nextIdx);
+	}
+
+	wait(plotspr: any, ms: number): boolean {
+		if (!this.scene || !plotspr || !plotspr.plot || !ms || ms <= 0) return false;
+		if (this.canSkipWait(plotspr)) return false;
+		this.waitTimer = { sprite: plotspr, remaining: ms };
+		return true;
+	}
+
+	private finishWait() {
+		let w = this.waitTimer;
+		this.waitTimer = null;
+		if (w && w.sprite && w.sprite.active && w.sprite.plot) {
+			w.sprite.plot.signal("vnt-wait");
+		}
+	}
+
+	private updateWait(scene: OGE2D.Scene, time: number) {
+		if (!this.waitTimer) return;
+		let spr = this.waitTimer.sprite;
+		if (!spr || !spr.active || spr.scene !== scene) {
+			this.waitTimer = null;
+			return;
+		}
+		if (scene.paused
+			|| (this.savebox && this.savebox.active)
+			|| (this.histbox && this.histbox.active)
+			|| (this.settingsbox && this.settingsbox.active)) {
+			return;
+		}
+		if (this.canSkipWait(spr)) {
+			this.finishWait();
+			return;
+		}
+		this.waitTimer.remaining -= time;
+		if (this.waitTimer.remaining <= 0) {
+			this.finishWait();
 		}
 	}
 

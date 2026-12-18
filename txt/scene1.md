@@ -28,7 +28,7 @@ v2 = v-02.wav
 times = 0
 
 ## macro
-show-miki = # show-img miki1 160 520 from-left-right 60 400
+show-miki = # show-img miki1 160 520 from-left-right 60 400 easeOut
 
 ### plot first-meet
 
@@ -85,7 +85,7 @@ Or still needs something <style name=red>more</style> ... ?
 
 ### plot meet-again
 
-# show-bg bg2
+# show-bg bg2 fade 500 easeOut
 
 # run-macro show-miki
 
@@ -95,7 +95,7 @@ c1
 c2
 我周末看看电视，然后就是去打球。
 
-# change-img from miki1 to miki2
+# change-img from miki1 to miki2 fade 400 easeInOut
 
 c1
 我和你不一样，我就是听听音乐，或者看看书。你喜欢看书吗？
@@ -183,7 +183,7 @@ When I was in elementary school, I liked reading fairy tales
 c1
 Bingo! I like comic books best!
 
-# hide-img miki2 to-left-right 60 400
+# hide-img miki2 to-left-right 60 400 easeIn
 
 ... ...
 

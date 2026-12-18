@@ -28,6 +28,10 @@ c1
 
 # play-sound s1
 
+# wait 5000
+
+"有人敲門……？"
+
 ... ...
 
 Another ending... for now
