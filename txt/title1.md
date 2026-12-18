@@ -1,6 +1,6 @@
 
 ## background
-bg1 = mcwp.png
+bg1 = title_bg.jpeg
 
 <!--
 ## button btn1
@@ -12,13 +12,13 @@ click = start-new-game
 
 ## image-button btn1
 img = start-button.png
-pos = 300 330
-scale = 0.3 0.3
+pos = 950 320
+scale = 0.5 0.5
 click = start-new-game
 
 ## button btn2
 tpl = vnt-my-box vnt-my-text
-rect = 880 320 180 60
+rect = 865 420 180 60
 text = Load Games
 click = load-old-ones
 

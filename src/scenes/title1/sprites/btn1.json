@@ -7,11 +7,11 @@
             "image": "start-button.png"
         },
         "display": {
-            "x": 300,
-            "y": 330,
+            "x": 950,
+            "y": 320,
             "scale": {
-                "x": 0.3,
-                "y": 0.3
+                "x": 0.5,
+                "y": 0.5
             }
         },
         "mouse": {

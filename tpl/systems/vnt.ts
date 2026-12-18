@@ -33,6 +33,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	pendingPlot: boolean = false;
 	uiHidden: boolean = false;
 	hideKeyDown: boolean = false;
+	escKeyDown: boolean = false;
 	uiRestoreTime: number = 0;
 	activeSounds: Array<string> = [];
 	activeSoundScales: any = {};
@@ -79,6 +80,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.pendingPlot = false;
 		this.uiHidden = false;
 		this.hideKeyDown = false;
+		this.escKeyDown = false;
 		this.uiRestoreTime = 0;
 		this.holdon = false;
 		this.scene = scene;
@@ -169,6 +171,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	update(scene: OGE2D.Scene, time: number) {
 		this.handleKeyboard(scene);
+		this.updateEscape(scene);
 		this.updateUiHide(scene);
 		this.updateSkip(scene, time);
 		this.updateAuto(scene, time);
@@ -332,9 +335,30 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.toggleUiHidden();
 		}
 		this.hideKeyDown = hDown;
-		if (this.uiHidden && this.keyboard && this.keyboard.keys && this.keyboard.keys["Escape"]) {
-			this.setUiHidden(false);
+	}
+
+	private updateEscape(scene: OGE2D.Scene) {
+		let escDown = !!(this.keyboard && this.keyboard.keys && this.keyboard.keys["Escape"]);
+		if (escDown && !this.escKeyDown && scene && !scene.paused) {
+			let vtrans: any = scene.systems ? scene.systems["vtrans"] : null;
+			let busy = !!(vtrans && vtrans.isWorking && vtrans.isWorking());
+			if (!busy) {
+				if (this.settingsbox && this.settingsbox.active) {
+					this.cancelSettings();
+				} else if (this.savebox && this.savebox.active) {
+					this.showSaveBox(false);
+				} else if (this.histbox && this.histbox.active) {
+					this.showHistoryBox(false);
+				} else if (this.uiHidden) {
+					this.setUiHidden(false);
+				} else if (this.settingsbox
+					&& scene.name !== "preload1" && scene.name !== "vnt-preload"
+					&& (!this.profile || this.profile.controllable !== false)) {
+					this.showSettingsBox(true);
+				}
+			}
 		}
+		this.escKeyDown = escDown;
 	}
 
 	isSkipping(): boolean {
@@ -1139,6 +1163,24 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.saveSettings();
 		this.settingsBackup = null;
 		this.showSettingsBox(false);
+	}
+
+	returnToTitle(sceneName: string = "title1") {
+		if (!this.scene) return;
+		if (this.scene.name === sceneName) {
+			this.applySettings();
+			return;
+		}
+		let trans: any = this.scene.systems ? this.scene.systems["vtrans"] : null;
+		if (trans && trans.isWorking && trans.isWorking()) return;
+		this.applySettings();
+		this.stopSkip();
+		this.stopAuto();
+		this.stopVoice();
+		this.stopSound();
+		if (trans && trans.callScene) {
+			trans.callScene(sceneName);
+		}
 	}
 
 	cancelSettings() {

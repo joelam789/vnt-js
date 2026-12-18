@@ -4,7 +4,7 @@
     "template": "vnt-bg",
     "components": {
         "graphic": {
-            "image": "mcwp.png"
+            "image": "title_bg.jpeg"
         },
         "display": {
             "x": 640,
