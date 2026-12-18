@@ -7,6 +7,7 @@ export class GamePlot {
         scene.sys("vnt").snapshot();
         dialog.open(sprite, "Cindy Lam", ["Then guess what kind of books I like to read?", ]);
         yield sprite.plot.wait();
+        if (scene.sys("vnt").shake(sprite, 15, 600, "both", false)) yield sprite.plot.wait("vnt-shake");
         sprite.active = false;
         scene.sys("vnt").openPlot("try-to-guess");
         return;

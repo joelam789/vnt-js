@@ -38,6 +38,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	activeSounds: Array<string> = [];
 	activeSoundScales: any = {};
 	waitTimer: { sprite: any, remaining: number } = null;
+	shakeState: { sprite: any, target: any, origX: number, origY: number, intensity: number, duration: number, elapsed: number, dir: string, waiting: boolean } = null;
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -60,6 +61,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	activate(scene: OGE2D.Scene) {
 		this.stopSound();
+		this.cancelShake();
 		if (this.uiHidden) this.setUiHidden(false);
 		this.dialog = null;
 		this.histbox = null;
@@ -177,6 +179,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.updateUiHide(scene);
 		this.updateSkip(scene, time);
 		this.updateWait(scene, time);
+		this.updateShake(scene, time);
 		this.updateAuto(scene, time);
 	}
 
@@ -688,7 +691,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			return;
 		}
 
-		if (this.waitTimer) {
+		if (this.waitTimer || (this.shakeState && this.shakeState.waiting)) {
 			this.autoElapsed = 0;
 			return;
 		}
@@ -874,6 +877,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !oldOne) return;
 		this.setUiHidden(false);
 		this.waitTimer = null;
+		this.cancelShake();
 		this.stopSound();
 		this.stopSkip();
 		this.stopAuto();
@@ -1713,6 +1717,82 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.waitTimer.remaining <= 0) {
 			this.finishWait();
 		}
+	}
+
+	shake(plotspr: any, intensity: number = 10, duration: number = 400, direction: string = "both", shouldWait: boolean = true): boolean {
+		if (!this.scene || !intensity || intensity <= 0 || !duration || duration <= 0) return false;
+		if (this.canSkipWait(plotspr)) return false;
+		let disp: any = this.scene.components ? this.scene.components["display"] : null;
+		let target: any = disp ? disp.object : null;
+		if (!target) return false;
+		if (this.shakeState) this.finishShake();
+		let dir = direction === "x" || direction === "y" ? direction : "both";
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		this.shakeState = {
+			sprite: plotspr,
+			target: target,
+			origX: target.x || 0,
+			origY: target.y || 0,
+			intensity: intensity,
+			duration: duration,
+			elapsed: 0,
+			dir: dir,
+			waiting: waiting
+		};
+		return waiting;
+	}
+
+	private cancelShake() {
+		let s = this.shakeState;
+		this.shakeState = null;
+		if (s && s.target) {
+			s.target.x = s.origX;
+			s.target.y = s.origY;
+		}
+	}
+
+	private finishShake() {
+		let s = this.shakeState;
+		this.shakeState = null;
+		if (s && s.target) {
+			s.target.x = s.origX;
+			s.target.y = s.origY;
+		}
+		if (s && s.waiting && s.sprite && s.sprite.active && s.sprite.plot) {
+			s.sprite.plot.signal("vnt-shake");
+		}
+	}
+
+	private updateShake(scene: OGE2D.Scene, time: number) {
+		let s = this.shakeState;
+		if (!s) return;
+		if (!scene || !s.target || (s.sprite && s.sprite.scene !== scene)) {
+			this.cancelShake();
+			return;
+		}
+		if (scene.paused
+			|| (this.savebox && this.savebox.active)
+			|| (this.histbox && this.histbox.active)
+			|| (this.settingsbox && this.settingsbox.active)) {
+			s.target.x = s.origX;
+			s.target.y = s.origY;
+			return;
+		}
+		if (this.canSkipWait(s.sprite)) {
+			this.finishShake();
+			return;
+		}
+		s.elapsed += time;
+		if (s.elapsed >= s.duration) {
+			this.finishShake();
+			return;
+		}
+		let decay = 1 - s.elapsed / s.duration;
+		let amp = s.intensity * decay;
+		let ox = s.dir === "y" ? 0 : Math.round((Math.random() * 2 - 1) * amp);
+		let oy = s.dir === "x" ? 0 : Math.round((Math.random() * 2 - 1) * amp);
+		s.target.x = s.origX + ox;
+		s.target.y = s.origY + oy;
 	}
 
 	playBgm(bgmName: string) {

@@ -134,6 +134,8 @@ c2
 c1
 Then guess what kind of books I like to read?
 
+# shake 15 600 both nowait
+
 # jump try-to-guess
 
 ### plot q2
