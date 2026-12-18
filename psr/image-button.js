@@ -5,8 +5,8 @@ const beautify = require('js-beautify');
 
 const version = "0.0.1";
 
-function genJson(ctx, spr, url, pos, scale, click = "") {
-    if (spr && url && ctx.subpath && ctx.setting) {
+function genJson(ctx, spr, img, pos, scale, click = "") {
+    if (spr && img && ctx.subpath && ctx.setting) {
         let jsonobj = {
             active: false,
             script: click ? true : false,
@@ -15,7 +15,7 @@ function genJson(ctx, spr, url, pos, scale, click = "") {
             {
                 graphic:
                 {
-                    image: url
+                    image: img
                 },
                 display:
                 {
@@ -78,12 +78,12 @@ exports.parse = function (content, ctx) {
     if (ctx.vnts && Array.isArray(content)) values = ctx.vnts.readKeyValues(content, 1);
     if (!values || values.size <= 0) return ctx;
 
-    let url = "", click = "";
+    let img = "", click = "";
     let pos = { x: 0, y: 0 };
     let scale = { x: 1.0, y: 1.0 };
 
-    if (values.has("url")) {
-        url = values.get("url").trim();
+    if (values.has("img")) {
+        img = values.get("img").trim();
     }
 
     if (values.has("pos")) {
@@ -102,7 +102,7 @@ exports.parse = function (content, ctx) {
         click = values.get("click").trim();
     }
 
-    ctx = genJson(ctx, spr, url, pos, scale, click);
+    ctx = genJson(ctx, spr, img, pos, scale, click);
     ctx = genScript(ctx, spr, click);
 
     return ctx;

@@ -51,6 +51,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.settingsStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-settings";
 		this.loadSettings();
 		this.bindContextMenu(game);
+		this.fitCanvas(game);
 		console.log("vnt system is loaded successfully");
 		return true;
 	}
@@ -99,6 +100,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.updateSkipButtonState();
 			this.updateAutoButtonState();
 		}
+		this.fitCanvas(scene ? scene.game : null);
 	}
 
 	// Called by the engine when any sprite becomes active.
@@ -189,7 +191,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let onFullscreenChange = () => {
 			let activeScene = game ? game.scene : null;
 			let vntSys: any = activeScene ? activeScene.sys("vnt") : null;
-			if (vntSys && vntSys.syncFullscreenCanvas) vntSys.syncFullscreenCanvas();
+			if (vntSys && vntSys.fitCanvas) vntSys.fitCanvas(game);
 			if (vntSys && vntSys.settingsbox && vntSys.settingsbox.active && vntSys.refreshSettingsUI) {
 				vntSys.refreshSettingsUI();
 			}
@@ -199,13 +201,13 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		document.addEventListener("mozfullscreenchange", onFullscreenChange);
 		document.addEventListener("MSFullscreenChange", onFullscreenChange);
 		document.addEventListener("fullscreenerror", onFullscreenChange);
-		window.addEventListener("resize", () => {
+		let onResize = () => {
 			let activeScene = game ? game.scene : null;
 			let vntSys: any = activeScene ? activeScene.sys("vnt") : null;
-			if (vntSys && vntSys.isFullscreen && vntSys.isFullscreen() && vntSys.syncFullscreenCanvas) {
-				vntSys.syncFullscreenCanvas();
-			}
-		});
+			if (vntSys && vntSys.fitCanvas) vntSys.fitCanvas(game);
+		};
+		window.addEventListener("resize", onResize);
+		window.addEventListener("orientationchange", onResize);
 	}
 
 	isFullscreen(): boolean {
@@ -213,8 +215,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		return !!(doc && (doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement));
 	}
 
-	private getGameCanvas(): HTMLCanvasElement {
-		let game: any = this.scene ? this.scene.game : null;
+	private getGameCanvas(gameArg?: OGE2D.Game): HTMLCanvasElement {
+		let game: any = gameArg || (this.scene ? this.scene.game : null);
 		let disp: any = game && game.components ? game.components["display"] : null;
 		if (disp && disp.pixi && disp.pixi.canvas) return disp.pixi.canvas;
 		if (game && game.container && game.container.querySelector) {
@@ -223,28 +225,18 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		return null;
 	}
 
-	syncFullscreenCanvas() {
-		let canvas: any = this.getGameCanvas();
+	fitCanvas(gameArg?: OGE2D.Game) {
+		let game: any = gameArg || (this.scene ? this.scene.game : null);
+		let canvas: any = this.getGameCanvas(game);
 		if (!canvas) return;
-		if (this.isFullscreen()) {
-			if (!canvas.__vntFsSaved) {
-				canvas.__vntOrigWidth = canvas.style.width || "";
-				canvas.__vntOrigHeight = canvas.style.height || "";
-				canvas.__vntFsSaved = true;
-			}
-			let game: any = this.scene ? this.scene.game : null;
-			let gw = (game && game.width) || canvas.width || 1280;
-			let gh = (game && game.height) || canvas.height || 720;
-			let vw = window.innerWidth || screen.width || gw;
-			let vh = window.innerHeight || screen.height || gh;
-			let scale = Math.min(vw / gw, vh / gh);
-			canvas.style.width = Math.floor(gw * scale) + "px";
-			canvas.style.height = Math.floor(gh * scale) + "px";
-		} else if (canvas.__vntFsSaved) {
-			canvas.style.width = canvas.__vntOrigWidth || "";
-			canvas.style.height = canvas.__vntOrigHeight || "";
-			canvas.__vntFsSaved = false;
-		}
+		let gw = (game && game.width) || canvas.width || 1280;
+		let gh = (game && game.height) || canvas.height || 720;
+		let vw = window.innerWidth || (document.documentElement ? document.documentElement.clientWidth : 0) || screen.width || gw;
+		let vh = window.innerHeight || (document.documentElement ? document.documentElement.clientHeight : 0) || screen.height || gh;
+		let scale = Math.min(vw / gw, vh / gh);
+		if (!scale || scale <= 0) scale = 1;
+		canvas.style.width = Math.floor(gw * scale) + "px";
+		canvas.style.height = Math.floor(gh * scale) + "px";
 	}
 
 	setFullscreen(enable: boolean) {
@@ -261,10 +253,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 					let result = req.call(target);
 					if (result && typeof result.then === "function") {
 						result.then(() => {
-							this.syncFullscreenCanvas();
+							this.fitCanvas();
 							if (this.settingsbox && this.settingsbox.active) this.refreshSettingsUI();
 						}, () => {
-							this.syncFullscreenCanvas();
+							this.fitCanvas();
 							if (this.settingsbox && this.settingsbox.active) this.refreshSettingsUI();
 						});
 					}
@@ -278,10 +270,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 					let result = exit.call(doc);
 					if (result && typeof result.then === "function") {
 						result.then(() => {
-							this.syncFullscreenCanvas();
+							this.fitCanvas();
 							if (this.settingsbox && this.settingsbox.active) this.refreshSettingsUI();
 						}, () => {
-							this.syncFullscreenCanvas();
+							this.fitCanvas();
 							if (this.settingsbox && this.settingsbox.active) this.refreshSettingsUI();
 						});
 					}

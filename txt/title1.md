@@ -11,7 +11,7 @@ click = start-new-game
 -->
 
 ## image-button btn1
-url = start-button.png
+img = start-button.png
 pos = 300 330
 scale = 0.3 0.3
 click = start-new-game
