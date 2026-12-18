@@ -28,6 +28,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	plotLineIndex: number = -1;
 	currentLineRead: boolean = false;
 	pendingPlot: boolean = false;
+	uiHidden: boolean = false;
+	hideKeyDown: boolean = false;
+	uiRestoreTime: number = 0;
+	activeSounds: Array<string> = [];
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -40,11 +44,14 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.profile = game.components.vnt;
 		this.readStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-read-lines";
 		this.loadReadRecords();
+		this.bindContextMenu(game);
 		console.log("vnt system is loaded successfully");
 		return true;
 	}
 
 	activate(scene: OGE2D.Scene) {
+		this.stopSound();
+		if (this.uiHidden) this.setUiHidden(false);
 		this.dialog = null;
 		this.histbox = null;
 		this.histPages = [];
@@ -61,6 +68,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.plotLineIndex = -1;
 		this.currentLineRead = false;
 		this.pendingPlot = false;
+		this.uiHidden = false;
+		this.hideKeyDown = false;
+		this.uiRestoreTime = 0;
 		this.holdon = false;
 		this.scene = scene;
 		this.gamepad = scene.systems["gamepad"];
@@ -148,8 +158,79 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	update(scene: OGE2D.Scene, time: number) {
 		this.handleKeyboard(scene);
+		this.updateUiHide(scene);
 		this.updateSkip(scene, time);
 		this.updateAuto(scene, time);
+	}
+
+	private bindContextMenu(game: OGE2D.Game) {
+		let win: any = window as any;
+		if (win.__vntContextMenuBound) return;
+		win.__vntContextMenuBound = true;
+		document.addEventListener("contextmenu", (event) => {
+			let container = game && game.container ? game.container : null;
+			if (container && event.target && !container.contains(event.target as Node)) return;
+			let activeScene = game ? game.scene : null;
+			let vntSys: any = activeScene ? activeScene.sys("vnt") : null;
+			if (vntSys && vntSys.canToggleUiHidden && vntSys.canToggleUiHidden()) {
+				event.preventDefault();
+				vntSys.toggleUiHidden();
+			}
+		});
+	}
+
+	isUiHidden(): boolean {
+		return this.uiHidden;
+	}
+
+	wasUiJustRestored(): boolean {
+		return Date.now() - this.uiRestoreTime < 250;
+	}
+
+	canToggleUiHidden(): boolean {
+		if (!this.scene || this.scene.paused) return false;
+		if (this.savebox && this.savebox.active) return false;
+		if (this.histbox && this.histbox.active) return false;
+		if (this.isAnswering()) return false;
+		let vtrans: any = this.scene.systems["vtrans"];
+		if (vtrans && vtrans.isWorking && vtrans.isWorking()) return false;
+		return this.uiHidden || this.isTalking();
+	}
+
+	setUiHidden(hidden: boolean) {
+		let next = !!hidden;
+		if (next && !this.canToggleUiHidden()) return;
+		if (next === this.uiHidden) return;
+		this.uiHidden = next;
+		let dialogObj = this.dialog && this.dialog.get("display") ? this.dialog.get("display").object : null;
+		if (next) {
+			this.stopSkip();
+			this.stopAuto();
+			if (dialogObj) dialogObj.visible = false;
+		} else {
+			this.uiRestoreTime = Date.now();
+			if (dialogObj && this.dialog && this.dialog.active) dialogObj.visible = true;
+		}
+	}
+
+	toggleUiHidden() {
+		this.setUiHidden(!this.uiHidden);
+	}
+
+	private updateUiHide(scene: OGE2D.Scene) {
+		if (this.uiHidden && (!scene || scene.paused || !this.isTalking() || this.isAnswering()
+			|| (this.savebox && this.savebox.active) || (this.histbox && this.histbox.active))) {
+			this.setUiHidden(false);
+		}
+		let hDown = !!(this.keyboard && this.keyboard.keys
+			&& (this.keyboard.keys["h"] || this.keyboard.keys["H"]));
+		if (hDown && !this.hideKeyDown && this.canToggleUiHidden()) {
+			this.toggleUiHidden();
+		}
+		this.hideKeyDown = hDown;
+		if (this.uiHidden && this.keyboard && this.keyboard.keys && this.keyboard.keys["Escape"]) {
+			this.setUiHidden(false);
+		}
 	}
 
 	isSkipping(): boolean {
@@ -288,6 +369,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	private updateSkip(scene: OGE2D.Scene, time: number) {
 		let blocked = !scene || scene.paused
+			|| this.uiHidden
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
 			|| this.isAnswering()
@@ -401,6 +483,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	private updateAuto(scene: OGE2D.Scene, time: number) {
 		let blocked = !scene || scene.paused
+			|| this.uiHidden
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
 			|| this.isAnswering()
@@ -454,6 +537,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	onSceneMapClick(scene, event) {
         //let pos = event.data.getLocalPosition(scene.components["display"].object);
         //console.log("scene onPointerdown: " + scene.name + " - x=" + pos.x + " , y=" + pos.y);
+		if (this.uiHidden) {
+			this.setUiHidden(false);
+			return;
+		}
 		if (this.isSkipping() || this.isAuto()) {
 			this.stopSkip();
 			this.stopAuto();
@@ -615,6 +702,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	restoreSnapshot(oldOne: any) {
 		//console.log(oldOne);
 		if (!this.scene || !oldOne) return;
+		this.setUiHidden(false);
+		this.stopSound();
 		this.stopSkip();
 		this.stopAuto();
 		this.pendingPlot = false;
@@ -736,6 +825,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	showSaveLoad(wantToSave: boolean = true, visible: boolean = true) {
 		let total = 4;
 		if (visible) {
+			this.setUiHidden(false);
 			this.stopSkip();
 			this.stopAuto();
 		}
@@ -778,6 +868,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !this.histbox) return;
 		if (visible && this.histbox.active) return;
 		if (visible) {
+			this.setUiHidden(false);
 			this.stopSkip();
 			this.stopAuto();
 			this.histPages = [];
@@ -1014,6 +1105,42 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	playSound(soundName: string, volume: number = 1.0) {
+		if (this.isSkipping()) {
+			if (this.isSkipUnreadAllowed() || this.isLineRead(this.currentPlotKey, this.plotLineIndex + 1)) {
+				return;
+			}
+		}
+		if (this.scene && soundName) {
+			let audio = this.scene.game ? this.scene.game.lib("audio") : null;
+			let sound = audio && audio.sounds ? audio.sounds[soundName] : null;
+			if (!sound) return;
+			sound.volume = volume;
+			sound.play();
+			if (this.activeSounds.indexOf(soundName) < 0) {
+				this.activeSounds.push(soundName);
+			}
+		}
+	}
+
+	stopSound(soundName?: string) {
+		if (!this.scene) return;
+		let audio = this.scene.game ? this.scene.game.lib("audio") : null;
+		if (!audio || !audio.sounds) return;
+		if (soundName) {
+			let sound = audio.sounds[soundName];
+			if (sound) sound.stop();
+			let idx = this.activeSounds.indexOf(soundName);
+			if (idx >= 0) this.activeSounds.splice(idx, 1);
+		} else {
+			for (let name of this.activeSounds) {
+				let sound = audio.sounds[name];
+				if (sound) sound.stop();
+			}
+			this.activeSounds = [];
+		}
+	}
+
 	checkMovementControl() {
 		if (!this.keyboard) return null;
 		if (this.keyboard.keys["ArrowUp"]) return "up";
@@ -1107,7 +1234,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			}
 		}
 		if (act && !this.holdon) {
-			if (this.isSkipping() || this.isAuto()) {
+			if (this.uiHidden) {
+				this.setUiHidden(false);
+				this.holdon = true;
+				scene.timeout(200, () => this.holdon = false);
+			} else if (this.isSkipping() || this.isAuto()) {
 				this.stopSkip();
 				this.stopAuto();
 				this.holdon = true;

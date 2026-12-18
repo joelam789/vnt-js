@@ -38,6 +38,9 @@ export class SceneDialogSpriteDialogBox1 {
 
             // Record into scene.components.vnt.history.plot (who said what).
             let vntSys: any = plotspr.scene.sys("vnt");
+            if (vntSys && vntSys.isUiHidden && vntSys.isUiHidden()) {
+                vntSys.setUiHidden(false);
+            }
             if (vntSys && vntSys.appendDialogHistory) {
                 vntSys.appendDialogHistory(speaker ? speaker : "", words);
             }
@@ -209,6 +212,7 @@ export class SceneDialogSpriteDialogBox1 {
         let pos = event.data.getLocalPosition(spr.get("display").object);
         if (pos.y > 130 && pos.x < 540) return; // event.stopped not work for parent...
         let vntSys: any = spr.scene.sys("vnt");
+        if (vntSys && vntSys.wasUiJustRestored && vntSys.wasUiJustRestored()) return;
         let skipping = vntSys && vntSys.isSkipping && vntSys.isSkipping();
         let autoing = vntSys && vntSys.isAuto && vntSys.isAuto();
         if (skipping || autoing) {

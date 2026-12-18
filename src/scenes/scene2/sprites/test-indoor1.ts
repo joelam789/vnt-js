@@ -47,6 +47,7 @@ export class GamePlot {
         yield sprite.plot.wait();
         dialog.open(sprite, "", ["... ...", ]);
         yield sprite.plot.wait();
+        scene.sys("vnt").playSound("knocking");
         dialog.open(sprite, "", ["... ...", ]);
         yield sprite.plot.wait();
         dialog.open(sprite, "", ["Another ending... for now", ]);

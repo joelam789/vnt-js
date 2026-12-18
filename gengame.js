@@ -177,6 +177,7 @@ exports.generate = function () {
         context.images = null;
         context.macros = null;
         context.musics = null;
+        context.sounds = null;
         context.variables = null;
         context.voices = null;
 

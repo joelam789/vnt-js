@@ -6,6 +6,9 @@ c1 = Jenny Green
 ## background
 bg1 = school_corridor_morning.jpg
 
+## sound
+s1 = knocking.mp3
+
 
 ### plot test-indoor1
 
@@ -22,6 +25,8 @@ c1
 "Yes. I am glad that you can get here!"
 
 ... ...
+
+# play-sound s1
 
 ... ...
 

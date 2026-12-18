@@ -38,7 +38,9 @@
     "script": false,
     "preload": {
         "musics": [],
-        "sounds": [],
+        "sounds": [
+            "knocking.mp3"
+        ],
         "images": [
             "school_corridor_morning.jpg"
         ],
