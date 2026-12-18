@@ -75,13 +75,16 @@ export class SceneDialogSpriteDialogMsg1 {
 
     updateText(speed:number = 50, more: boolean = false, token?: number) {
         if (token != undefined && token !== this.updateToken) return;
-        let textSpeed = speed;
-        if (!textSpeed || textSpeed < 1) textSpeed = 1;
-        if (textSpeed > 100) textSpeed = 100;
         let msgspr = (this as any).owner;
         let chatbox = msgspr.scene.sprites["vnt-dialog-box1"];
         if (chatbox && chatbox.custom && chatbox.custom.status !== "open") return;
         let vntSys: any = msgspr.scene.sys("vnt");
+        let baseSpeed = (typeof speed === "number" && !isNaN(speed)) ? speed : 50;
+        let textSpeed = (vntSys && vntSys.getTextSpeed)
+            ? (baseSpeed === 50 ? vntSys.getTextSpeed() : baseSpeed * (vntSys.getTextSpeed() / 50))
+            : baseSpeed;
+        if (!textSpeed || textSpeed < 1) textSpeed = 1;
+        if (textSpeed > 100) textSpeed = 100;
         if (vntSys && vntSys.isSkipping && vntSys.isSkipping()) {
             if (chatbox && chatbox.custom) chatbox.custom.more = more;
             this.enableCurrent();
@@ -98,7 +101,7 @@ export class SceneDialogSpriteDialogMsg1 {
                 if (item.content.length > len) {
                     //let currentText = spr.custom.history ? spr.custom.history : "";
                     item.spr.get("display").object.text = item.content.substr(0, len+1);
-                    item.spr.scene.timeout(10 * (100/textSpeed), () => this.updateText(textSpeed, more, curToken));
+                    item.spr.scene.timeout(10 * (100/textSpeed), () => this.updateText(baseSpeed, more, curToken));
                     break;
                 } else if (item.content.length == len) {
                     if (i < this.current.length - 1) continue;

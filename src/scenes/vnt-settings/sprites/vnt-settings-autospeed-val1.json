@@ -1,0 +1,25 @@
+{
+    "active": true,
+    "script": false,
+    "template": "vnt-text",
+    "components": {
+        "text": {
+            "content": "1.0x",
+            "style": {
+                "fontFamily": "Verdana",
+                "fontSize": 18,
+                "fill": "#ffffff"
+            }
+        },
+        "display": {
+            "parent": "vnt-settings-box1",
+            "layer": "ui2",
+            "x": 560,
+            "y": 263,
+            "anchor": {
+                "x": 0.5,
+                "y": 0.5
+            }
+        }
+    }
+}

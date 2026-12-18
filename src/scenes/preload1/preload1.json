@@ -25,6 +25,7 @@
             "dialog": "vnt-dialog-box1",
             "savebox": "vnt-save-box1",
             "loadbox": "load-box1",
+            "settingsbox": "vnt-settings-box1",
             "flags": [
                 0,
                 0,
@@ -49,6 +50,7 @@
         "vnt-dialog",
         "vnt-save",
         "vnt-history",
+        "vnt-settings",
         "vnt-preload"
     ],
     "systems": [

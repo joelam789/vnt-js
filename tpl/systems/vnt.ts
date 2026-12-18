@@ -10,6 +10,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	savebox: OGE2D.Sprite = null;
 	//loadbox: OGE2D.Sprite = null;
 	histbox: OGE2D.Sprite = null;
+	settingsbox: OGE2D.Sprite = null;
+	settingsStorageKey: string = "";
+	settingsBackup: any = null;
 	histPages: Array<string> = [];
 	histPage: number = -1;
 	histTextCache: string = "";
@@ -32,6 +35,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	hideKeyDown: boolean = false;
 	uiRestoreTime: number = 0;
 	activeSounds: Array<string> = [];
+	activeSoundScales: any = {};
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -44,6 +48,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.profile = game.components.vnt;
 		this.readStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-read-lines";
 		this.loadReadRecords();
+		this.settingsStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-settings";
+		this.loadSettings();
 		this.bindContextMenu(game);
 		console.log("vnt system is loaded successfully");
 		return true;
@@ -54,6 +60,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.uiHidden) this.setUiHidden(false);
 		this.dialog = null;
 		this.histbox = null;
+		this.settingsbox = null;
+		this.settingsBackup = null;
 		this.histPages = [];
 		this.histPage = -1;
 		this.histTextCache = "";
@@ -81,6 +89,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			if (this.vnt.dialog) this.dialog = scene.sprites[this.vnt.dialog];
 			if (this.vnt.savebox) this.savebox = scene.sprites[this.vnt.savebox];
 			if (this.vnt.history && this.vnt.history.box) this.histbox = scene.sprites[this.vnt.history.box];
+			if (this.vnt.settingsbox) this.settingsbox = scene.sprites[this.vnt.settingsbox];
 			//if (this.vnt.loadbox) this.loadbox = scene.sprites[this.vnt.loadbox];
 			console.log(this.vnt.history ? this.vnt.history.box : undefined);
 			console.log(this.histbox);
@@ -177,6 +186,108 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				vntSys.toggleUiHidden();
 			}
 		});
+		let onFullscreenChange = () => {
+			let activeScene = game ? game.scene : null;
+			let vntSys: any = activeScene ? activeScene.sys("vnt") : null;
+			if (vntSys && vntSys.syncFullscreenCanvas) vntSys.syncFullscreenCanvas();
+			if (vntSys && vntSys.settingsbox && vntSys.settingsbox.active && vntSys.refreshSettingsUI) {
+				vntSys.refreshSettingsUI();
+			}
+		};
+		document.addEventListener("fullscreenchange", onFullscreenChange);
+		document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+		document.addEventListener("mozfullscreenchange", onFullscreenChange);
+		document.addEventListener("MSFullscreenChange", onFullscreenChange);
+		document.addEventListener("fullscreenerror", onFullscreenChange);
+		window.addEventListener("resize", () => {
+			let activeScene = game ? game.scene : null;
+			let vntSys: any = activeScene ? activeScene.sys("vnt") : null;
+			if (vntSys && vntSys.isFullscreen && vntSys.isFullscreen() && vntSys.syncFullscreenCanvas) {
+				vntSys.syncFullscreenCanvas();
+			}
+		});
+	}
+
+	isFullscreen(): boolean {
+		let doc: any = document as any;
+		return !!(doc && (doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement));
+	}
+
+	private getGameCanvas(): HTMLCanvasElement {
+		let game: any = this.scene ? this.scene.game : null;
+		let disp: any = game && game.components ? game.components["display"] : null;
+		if (disp && disp.pixi && disp.pixi.canvas) return disp.pixi.canvas;
+		if (game && game.container && game.container.querySelector) {
+			return game.container.querySelector("canvas");
+		}
+		return null;
+	}
+
+	syncFullscreenCanvas() {
+		let canvas: any = this.getGameCanvas();
+		if (!canvas) return;
+		if (this.isFullscreen()) {
+			if (!canvas.__vntFsSaved) {
+				canvas.__vntOrigWidth = canvas.style.width || "";
+				canvas.__vntOrigHeight = canvas.style.height || "";
+				canvas.__vntFsSaved = true;
+			}
+			let game: any = this.scene ? this.scene.game : null;
+			let gw = (game && game.width) || canvas.width || 1280;
+			let gh = (game && game.height) || canvas.height || 720;
+			let vw = window.innerWidth || screen.width || gw;
+			let vh = window.innerHeight || screen.height || gh;
+			let scale = Math.min(vw / gw, vh / gh);
+			canvas.style.width = Math.floor(gw * scale) + "px";
+			canvas.style.height = Math.floor(gh * scale) + "px";
+		} else if (canvas.__vntFsSaved) {
+			canvas.style.width = canvas.__vntOrigWidth || "";
+			canvas.style.height = canvas.__vntOrigHeight || "";
+			canvas.__vntFsSaved = false;
+		}
+	}
+
+	setFullscreen(enable: boolean) {
+		let doc: any = document as any;
+		if (!doc) return;
+		if (enable) {
+			if (this.isFullscreen()) return;
+			let game: any = this.scene ? this.scene.game : null;
+			let target: any = (game && game.container) || this.getGameCanvas() || doc.documentElement;
+			if (!target) return;
+			let req = target.requestFullscreen || target.webkitRequestFullscreen || target.mozRequestFullScreen || target.msRequestFullscreen;
+			if (req) {
+				try {
+					let result = req.call(target);
+					if (result && typeof result.then === "function") {
+						result.then(() => {
+							this.syncFullscreenCanvas();
+							if (this.settingsbox && this.settingsbox.active) this.refreshSettingsUI();
+						}, () => {
+							this.syncFullscreenCanvas();
+							if (this.settingsbox && this.settingsbox.active) this.refreshSettingsUI();
+						});
+					}
+				} catch (e) {}
+			}
+		} else {
+			if (!this.isFullscreen()) return;
+			let exit = doc.exitFullscreen || doc.webkitExitFullscreen || doc.mozCancelFullScreen || doc.msExitFullscreen;
+			if (exit) {
+				try {
+					let result = exit.call(doc);
+					if (result && typeof result.then === "function") {
+						result.then(() => {
+							this.syncFullscreenCanvas();
+							if (this.settingsbox && this.settingsbox.active) this.refreshSettingsUI();
+						}, () => {
+							this.syncFullscreenCanvas();
+							if (this.settingsbox && this.settingsbox.active) this.refreshSettingsUI();
+						});
+					}
+				} catch (e) {}
+			}
+		}
 	}
 
 	isUiHidden(): boolean {
@@ -191,6 +302,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || this.scene.paused) return false;
 		if (this.savebox && this.savebox.active) return false;
 		if (this.histbox && this.histbox.active) return false;
+		if (this.settingsbox && this.settingsbox.active) return false;
 		if (this.isAnswering()) return false;
 		let vtrans: any = this.scene.systems["vtrans"];
 		if (vtrans && vtrans.isWorking && vtrans.isWorking()) return false;
@@ -219,7 +331,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	private updateUiHide(scene: OGE2D.Scene) {
 		if (this.uiHidden && (!scene || scene.paused || !this.isTalking() || this.isAnswering()
-			|| (this.savebox && this.savebox.active) || (this.histbox && this.histbox.active))) {
+			|| (this.savebox && this.savebox.active) || (this.histbox && this.histbox.active) || (this.settingsbox && this.settingsbox.active))) {
 			this.setUiHidden(false);
 		}
 		let hDown = !!(this.keyboard && this.keyboard.keys
@@ -235,6 +347,36 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	isSkipping(): boolean {
 		return this.skipMode || this.skipHold;
+	}
+
+	getTextSpeed(): number {
+		let prof = (this.scene && this.scene.game && this.scene.game.components && this.scene.game.components["vnt"]) || this.profile;
+		let val = prof && typeof prof.textSpeed === "number" && !isNaN(prof.textSpeed) ? prof.textSpeed : 50;
+		return val < 1 ? 1 : (val > 100 ? 100 : val);
+	}
+
+	setTextSpeed(speed: number) {
+		let val = typeof speed === "number" && !isNaN(speed) ? speed : 50;
+		val = val < 1 ? 1 : (val > 100 ? 100 : val);
+		if (this.profile) this.profile.textSpeed = val;
+		if (this.scene && this.scene.game && this.scene.game.components && this.scene.game.components["vnt"]) {
+			this.scene.game.components["vnt"].textSpeed = val;
+		}
+	}
+
+	getAutoSpeed(): number {
+		let prof = (this.scene && this.scene.game && this.scene.game.components && this.scene.game.components["vnt"]) || this.profile;
+		let val = prof && typeof prof.autoSpeed === "number" && !isNaN(prof.autoSpeed) ? prof.autoSpeed : 1.0;
+		return val < 0.2 ? 0.2 : (val > 5.0 ? 5.0 : val);
+	}
+
+	setAutoSpeed(multiplier: number) {
+		let val = typeof multiplier === "number" && !isNaN(multiplier) ? multiplier : 1.0;
+		val = val < 0.2 ? 0.2 : (val > 5.0 ? 5.0 : val);
+		if (this.profile) this.profile.autoSpeed = val;
+		if (this.scene && this.scene.game && this.scene.game.components && this.scene.game.components["vnt"]) {
+			this.scene.game.components["vnt"].autoSpeed = val;
+		}
 	}
 
 	isSkipUnreadAllowed(): boolean {
@@ -372,6 +514,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			|| this.uiHidden
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
+			|| (this.settingsbox && this.settingsbox.active)
 			|| this.isAnswering()
 			|| (!this.getActivePlotName() && !this.pendingPlot)
 			|| (this.isTalking() && !this.canSkipCurrentLine());
@@ -486,6 +629,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			|| this.uiHidden
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
+			|| (this.settingsbox && this.settingsbox.active)
 			|| this.isAnswering()
 			|| (!this.getActivePlotName() && !this.pendingPlot);
 		let vtrans: any = scene ? scene.systems["vtrans"] : null;
@@ -525,7 +669,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			return;
 		}
 
-		let delay = this.autoWaitedVoice ? this.autoVoiceDelay : this.getAutoDelay(scene);
+		let baseDelay = this.autoWaitedVoice ? this.autoVoiceDelay : this.getAutoDelay(scene);
+		let delay = baseDelay / this.getAutoSpeed();
 		this.autoElapsed += time;
 		if (this.autoElapsed >= delay) {
 			this.autoElapsed = 0;
@@ -537,6 +682,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	onSceneMapClick(scene, event) {
         //let pos = event.data.getLocalPosition(scene.components["display"].object);
         //console.log("scene onPointerdown: " + scene.name + " - x=" + pos.x + " , y=" + pos.y);
+		if (this.settingsbox && this.settingsbox.active) return;
 		if (this.uiHidden) {
 			this.setUiHidden(false);
 			return;
@@ -856,18 +1002,21 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	showSaveBox(visible: boolean = true) {
 		if (!this.scene || !this.savebox) return;
 		if (visible && this.savebox.active) return;
+		if (visible && this.settingsbox && this.settingsbox.active) this.cancelSettings();
 		this.showSaveLoad(true, visible);
 	}
 	showLoadBox(visible: boolean = true) {
 		//if (this.loadbox) this.loadbox.active = visible;
 		if (!this.scene || !this.savebox) return;
 		if (visible && this.savebox.active) return;
+		if (visible && this.settingsbox && this.settingsbox.active) this.cancelSettings();
 		this.showSaveLoad(false, visible);
 	}
 	showHistoryBox(visible: boolean = true) {
 		if (!this.scene || !this.histbox) return;
 		if (visible && this.histbox.active) return;
 		if (visible) {
+			if (this.settingsbox && this.settingsbox.active) this.cancelSettings();
 			this.setUiHidden(false);
 			this.stopSkip();
 			this.stopAuto();
@@ -877,6 +1026,143 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.historyNextPage(0);
 		}
 		if (this.histbox) this.histbox.active = visible;
+	}
+
+	private setSpriteText(name: string, text: string) {
+		if (!this.scene) return;
+		let spr = this.scene.spr(name);
+		if (spr && spr.get("display") && spr.get("display").object) {
+			spr.get("display").object.text = text;
+		}
+	}
+
+	private loadSettings() {
+		if (!this.settingsStorageKey) return;
+		try {
+			let raw = window.localStorage.getItem(this.settingsStorageKey);
+			if (!raw) return;
+			let data = JSON.parse(raw);
+			if (!data || typeof data !== "object") return;
+			if (typeof data.bgmVolume === "number") this.setBgmVolume(data.bgmVolume);
+			if (typeof data.soundVolume === "number") this.setSoundVolume(data.soundVolume);
+			if (typeof data.voiceVolume === "number") this.setVoiceVolume(data.voiceVolume);
+			if (typeof data.textSpeed === "number") this.setTextSpeed(data.textSpeed);
+			if (typeof data.autoSpeed === "number") this.setAutoSpeed(data.autoSpeed);
+			if (typeof data.skipUnread === "boolean") this.setSkipUnread(data.skipUnread);
+		} catch (e) {}
+	}
+
+	private saveSettings() {
+		if (!this.settingsStorageKey) return;
+		try {
+			let data = {
+				bgmVolume: this.getBgmVolume(),
+				soundVolume: this.getSoundVolume(),
+				voiceVolume: this.getVoiceVolume(),
+				textSpeed: this.getTextSpeed(),
+				autoSpeed: this.getAutoSpeed(),
+				skipUnread: this.isSkipUnreadAllowed()
+			};
+			window.localStorage.setItem(this.settingsStorageKey, JSON.stringify(data));
+		} catch (e) {}
+	}
+
+	refreshSettingsUI() {
+		if (!this.scene) return;
+		this.setSpriteText("vnt-settings-bgm-val1", Math.round(this.getBgmVolume() * 100) + "%");
+		this.setSpriteText("vnt-settings-sound-val1", Math.round(this.getSoundVolume() * 100) + "%");
+		this.setSpriteText("vnt-settings-voice-val1", Math.round(this.getVoiceVolume() * 100) + "%");
+		this.setSpriteText("vnt-settings-textspeed-val1", String(Math.round(this.getTextSpeed())));
+		this.setSpriteText("vnt-settings-autospeed-val1", this.getAutoSpeed().toFixed(1) + "x");
+		this.setSpriteText("vnt-settings-skipunread-val1", this.isSkipUnreadAllowed() ? "On" : "Off");
+		this.setSpriteText("vnt-settings-fullscreen-val1", this.isFullscreen() ? "On" : "Off");
+	}
+
+	showSettingsBox(visible: boolean = true) {
+		if (!this.scene || !this.settingsbox) return;
+		if (visible && this.settingsbox.active) return;
+		if (visible) {
+			if (this.savebox && this.savebox.active) this.showSaveBox(false);
+			if (this.histbox && this.histbox.active) this.showHistoryBox(false);
+			this.setUiHidden(false);
+			this.stopSkip();
+			this.stopAuto();
+			this.settingsBackup = {
+				bgmVolume: this.getBgmVolume(),
+				soundVolume: this.getSoundVolume(),
+				voiceVolume: this.getVoiceVolume(),
+				textSpeed: this.getTextSpeed(),
+				autoSpeed: this.getAutoSpeed(),
+				skipUnread: this.isSkipUnreadAllowed(),
+				fullscreen: this.isFullscreen()
+			};
+			this.refreshSettingsUI();
+		}
+		this.settingsbox.active = visible;
+	}
+
+	adjustSetting(key: string, delta: number) {
+		if (key === "bgm") {
+			this.setBgmVolume(Math.round((this.getBgmVolume() + delta) * 10) / 10);
+		} else if (key === "sound") {
+			this.setSoundVolume(Math.round((this.getSoundVolume() + delta) * 10) / 10);
+		} else if (key === "voice") {
+			this.setVoiceVolume(Math.round((this.getVoiceVolume() + delta) * 10) / 10);
+		} else if (key === "textspeed") {
+			let cur = Math.round(this.getTextSpeed());
+			let next = cur + delta;
+			if (delta > 0 && cur === 1 && delta >= 10) next = 10;
+			else if (delta < 0 && next < 1) next = 1;
+			this.setTextSpeed(next);
+		} else if (key === "autospeed") {
+			let steps = [0.2, 0.5, 0.8, 1.0, 1.2, 1.5, 2.0, 3.0, 4.0, 5.0];
+			let cur = this.getAutoSpeed();
+			let bestIdx = 0;
+			let bestDiff = Math.abs(steps[0] - cur);
+			for (let i = 1; i < steps.length; i++) {
+				let diff = Math.abs(steps[i] - cur);
+				if (diff < bestDiff) {
+					bestDiff = diff;
+					bestIdx = i;
+				}
+			}
+			let nextIdx = bestIdx + (delta >= 0 ? 1 : -1);
+			if (nextIdx < 0) nextIdx = 0;
+			if (nextIdx >= steps.length) nextIdx = steps.length - 1;
+			this.setAutoSpeed(steps[nextIdx]);
+		}
+		this.refreshSettingsUI();
+	}
+
+	toggleSetting(key: string) {
+		if (key === "skipunread") {
+			this.setSkipUnread(!this.isSkipUnreadAllowed());
+			this.refreshSettingsUI();
+		} else if (key === "fullscreen") {
+			this.setFullscreen(!this.isFullscreen());
+		}
+	}
+
+	applySettings() {
+		this.saveSettings();
+		this.settingsBackup = null;
+		this.showSettingsBox(false);
+	}
+
+	cancelSettings() {
+		if (this.settingsBackup) {
+			this.setBgmVolume(this.settingsBackup.bgmVolume);
+			this.setSoundVolume(this.settingsBackup.soundVolume);
+			this.setVoiceVolume(this.settingsBackup.voiceVolume);
+			this.setTextSpeed(this.settingsBackup.textSpeed);
+			this.setAutoSpeed(this.settingsBackup.autoSpeed);
+			this.setSkipUnread(this.settingsBackup.skipUnread);
+			if (this.settingsBackup.fullscreen !== this.isFullscreen()) {
+				this.setFullscreen(this.settingsBackup.fullscreen);
+			}
+			this.settingsBackup = null;
+		}
+		this.showSettingsBox(false);
 	}
 
 	selectSaveItem(item) {
@@ -1054,15 +1340,82 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.vnt) this.vnt.bg = "";
 	}
 
+	private clampVolume(volume: number): number {
+		if (typeof volume !== "number" || isNaN(volume)) return 1.0;
+		return volume < 0 ? 0 : (volume > 1 ? 1 : volume);
+	}
+
+	private getProfileVolume(key: string): number {
+		let prof = (this.scene && this.scene.game && this.scene.game.components && this.scene.game.components["vnt"]) || this.profile;
+		if (prof && typeof prof[key] === "number" && !isNaN(prof[key])) {
+			return this.clampVolume(prof[key]);
+		}
+		return 1.0;
+	}
+
+	private setProfileVolume(key: string, volume: number): number {
+		let val = this.clampVolume(volume);
+		if (this.profile) this.profile[key] = val;
+		if (this.scene && this.scene.game && this.scene.game.components && this.scene.game.components["vnt"]) {
+			this.scene.game.components["vnt"][key] = val;
+		}
+		return val;
+	}
+
+	getBgmVolume(): number {
+		return this.getProfileVolume("bgmVolume");
+	}
+
+	setBgmVolume(volume: number) {
+		let val = this.setProfileVolume("bgmVolume", volume);
+		if (this.scene && this.vnt && this.vnt.bgm) {
+			let audio = this.scene.game ? this.scene.game.lib("audio") : null;
+			let music = audio && audio.musics ? audio.musics[this.vnt.bgm] : null;
+			if (music) music.volume = val;
+		}
+	}
+
+	getSoundVolume(): number {
+		return this.getProfileVolume("soundVolume");
+	}
+
+	setSoundVolume(volume: number) {
+		let val = this.setProfileVolume("soundVolume", volume);
+		if (!this.scene) return;
+		let audio = this.scene.game ? this.scene.game.lib("audio") : null;
+		if (!audio || !audio.sounds) return;
+		for (let name of this.activeSounds) {
+			let sound = audio.sounds[name];
+			if (sound) {
+				let scale = typeof this.activeSoundScales[name] === "number" ? this.activeSoundScales[name] : 1.0;
+				sound.volume = scale * val;
+			}
+		}
+	}
+
+	getVoiceVolume(): number {
+		return this.getProfileVolume("voiceVolume");
+	}
+
+	setVoiceVolume(volume: number) {
+		let val = this.setProfileVolume("voiceVolume", volume);
+		if (this.scene && this.vnt && this.vnt.voice) {
+			let audio = this.scene.game ? this.scene.game.lib("audio") : null;
+			let sound = audio && audio.sounds ? audio.sounds[this.vnt.voice] : null;
+			if (sound) sound.volume = val;
+		}
+	}
+
 	playBgm(bgmName: string) {
 		if (this.scene && this.vnt && bgmName) {
+			let vol = this.getBgmVolume();
 			if (this.vnt.bgm && this.vnt.bgm != bgmName) {
 				this.scene.game.lib("audio").musics[this.vnt.bgm].stop();
-				this.scene.game.lib("audio").musics[bgmName].volume = 1.0;
+				this.scene.game.lib("audio").musics[bgmName].volume = vol;
 				this.scene.game.lib("audio").musics[bgmName].play();
 				this.vnt.bgm = bgmName;
 			} else if (!this.vnt.bgm) {
-				this.scene.game.lib("audio").musics[bgmName].volume = 1.0;
+				this.scene.game.lib("audio").musics[bgmName].volume = vol;
 				this.scene.game.lib("audio").musics[bgmName].play();
 				this.vnt.bgm = bgmName;
 			}
@@ -1085,13 +1438,14 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			}
 		}
 		if (this.scene && this.vnt && voiceName) {
+			let vol = this.getVoiceVolume();
 			if (this.vnt.voice && this.vnt.voice != voiceName) {
 				this.scene.game.lib("audio").sounds[this.vnt.voice].stop();
-				this.scene.game.lib("audio").sounds[voiceName].volume = 1.0;
+				this.scene.game.lib("audio").sounds[voiceName].volume = vol;
 				this.scene.game.lib("audio").sounds[voiceName].play();
 				this.vnt.voice = voiceName;
 			} else if (!this.vnt.voice) {
-				this.scene.game.lib("audio").sounds[voiceName].volume = 1.0;
+				this.scene.game.lib("audio").sounds[voiceName].volume = vol;
 				this.scene.game.lib("audio").sounds[voiceName].play();
 				this.vnt.voice = voiceName;
 			}
@@ -1115,7 +1469,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			let audio = this.scene.game ? this.scene.game.lib("audio") : null;
 			let sound = audio && audio.sounds ? audio.sounds[soundName] : null;
 			if (!sound) return;
-			sound.volume = volume;
+			let scale = this.clampVolume(volume);
+			this.activeSoundScales[soundName] = scale;
+			sound.volume = scale * this.getSoundVolume();
 			sound.play();
 			if (this.activeSounds.indexOf(soundName) < 0) {
 				this.activeSounds.push(soundName);
@@ -1132,12 +1488,14 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			if (sound) sound.stop();
 			let idx = this.activeSounds.indexOf(soundName);
 			if (idx >= 0) this.activeSounds.splice(idx, 1);
+			delete this.activeSoundScales[soundName];
 		} else {
 			for (let name of this.activeSounds) {
 				let sound = audio.sounds[name];
 				if (sound) sound.stop();
 			}
 			this.activeSounds = [];
+			this.activeSoundScales = {};
 		}
 	}
 

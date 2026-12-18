@@ -21,6 +21,11 @@
         "vnt": {
             "controllable": true,
             "skipUnread": false,
+            "bgmVolume": 1,
+            "soundVolume": 1,
+            "voiceVolume": 1,
+            "textSpeed": 50,
+            "autoSpeed": 1,
             "flags": [
                 0,
                 0,

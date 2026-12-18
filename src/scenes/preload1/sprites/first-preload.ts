@@ -37,7 +37,7 @@ export class GamePlot {
                 scene.sys("vnt").setBackgroundImageName(newBgName);
             }
         }
-        scene.sys("vnt").openPreload("finish-preloading", ["vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "title1", "scene1", "scene2", ]);
+        scene.sys("vnt").openPreload("finish-preloading", ["vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings", "title1", "scene1", "scene2", ]);
         sprite.active = false;
         scene.sys("vnt").openPlot("common-end");
         return;

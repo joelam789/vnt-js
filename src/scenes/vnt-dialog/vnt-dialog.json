@@ -2,5 +2,5 @@
     "script": false,
     "sprites": ["vnt-dialog-box1","vnt-dialog-speaker1","vnt-dialog-text1","vnt-dialog-cursor1", 
                 "vnt-answer-box1","vnt-answer-text1","vnt-answer-cursor1",
-                "vnt-button-save1", "vnt-button-load1","vnt-button-history1","vnt-button-skip1","vnt-button-auto1","vnt-button-hide1"]
+                "vnt-button-save1", "vnt-button-load1", "vnt-button-settings1","vnt-button-history1","vnt-button-skip1","vnt-button-auto1","vnt-button-hide1"]
 }

@@ -15,6 +15,11 @@
 			{        
 				"controllable": true,
 				"skipUnread": false,
+				"bgmVolume": 1.0,
+				"soundVolume": 1.0,
+				"voiceVolume": 1.0,
+				"textSpeed": 50,
+				"autoSpeed": 1.0,
 				"flags": [0, 0, 0, 0, 0]
 			},
 
@@ -63,6 +68,7 @@
 				"dialog": "vnt-dialog-box1",
 				"savebox": "vnt-save-box1",
 				"loadbox": "load-box1",
+				"settingsbox": "vnt-settings-box1",
 				"flags": [0, 0, 0, 0, 0]
 			},
 
@@ -79,7 +85,7 @@
 			"jsons":  []
 		},
 
-		"scenes": ["vnt-info", "vnt-dialog", "vnt-save", "vnt-history"],
+		"scenes": ["vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings"],
 		"systems": ["motion", "vnt"],
 		"sprites": []
 	}
