@@ -41,7 +41,8 @@
     "script": false,
     "preload": {
         "musics": [
-            "easy-lemon.mp3"
+            "easy-lemon.mp3",
+            "Running_to_the_Gate.mp3"
         ],
         "sounds": [
             "v-01.wav",

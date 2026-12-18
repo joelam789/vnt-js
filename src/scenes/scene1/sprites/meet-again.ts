@@ -6,6 +6,7 @@ export class GamePlot {
         let dialog = scene.sys("vnt").getDialog() ? scene.sys("vnt").getDialog().code : null;
         scene.sys("vnt").snapshot();
         if (scene.sys("vnt").showBg(sprite, "bg2", 500, "easeOut", true)) yield sprite.plot.wait("vnt-fx");
+        scene.sys("vnt").playBgm("Running_to_the_Gate", 2000);
         if (scene.sys("vnt").showImg(sprite, "miki1", 160, 520, "from-left-right", 400, 60, "easeOut")) yield sprite.plot.wait("vnt-fx");
         dialog.open(sprite, "Cindy Lam", ["你周末打算干什么去？", ]);
         yield sprite.plot.wait();

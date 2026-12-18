@@ -6,6 +6,7 @@ export class GamePlot {
         let dialog = scene.sys("vnt").getDialog() ? scene.sys("vnt").getDialog().code : null;
         scene.sys("vnt").snapshot();
         if (scene.sys("vnt").showBg(sprite, "bg3", undefined, "", false)) yield sprite.plot.wait("vnt-fx");
+        scene.sys("vnt").playBgm("easy-lemon", 2000);
         sprite.active = false;
         scene.spr("q1").active = true;
     }

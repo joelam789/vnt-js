@@ -41,6 +41,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	shakeState: { sprite: any, target: any, origX: number, origY: number, intensity: number, duration: number, elapsed: number, dir: string, waiting: boolean } = null;
 	flashOverlay: any = null;
 	flashState: { sprite: any, stage: any, duration: number, elapsed: number, fadeIn: number, maxAlpha: number, waiting: boolean } = null;
+	bgmFades: Array<{ name: string, from: number, to: number, elapsed: number, duration: number, stopOnDone: boolean }> = [];
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -65,6 +66,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.stopSound();
 		this.cancelShake();
 		this.cancelFlash();
+		this.flushBgmFades();
 		if (this.uiHidden) this.setUiHidden(false);
 		this.dialog = null;
 		this.histbox = null;
@@ -184,6 +186,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.updateWait(scene, time);
 		this.updateShake(scene, time);
 		this.updateFlash(scene, time);
+		this.updateBgmFade(scene, time);
 		this.updateAuto(scene, time);
 	}
 
@@ -883,6 +886,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.waitTimer = null;
 		this.cancelShake();
 		this.cancelFlash();
+		this.flushBgmFades();
 		this.stopSound();
 		this.stopSkip();
 		this.stopAuto();
@@ -1640,10 +1644,15 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	setBgmVolume(volume: number) {
 		let val = this.setProfileVolume("bgmVolume", volume);
-		if (this.scene && this.vnt && this.vnt.bgm) {
-			let audio = this.scene.game ? this.scene.game.lib("audio") : null;
-			let music = audio && audio.musics ? audio.musics[this.vnt.bgm] : null;
-			if (music) music.volume = val;
+		if (!this.scene) return;
+		let audio = this.scene.game ? this.scene.game.lib("audio") : null;
+		if (!audio || !audio.musics) return;
+		if (this.vnt && this.vnt.bgm && audio.musics[this.vnt.bgm]) {
+			audio.musics[this.vnt.bgm].volume = this.getBgmFadeScale(this.vnt.bgm) * val;
+		}
+		for (let f of this.bgmFades) {
+			let music = audio.musics[f.name];
+			if (music) music.volume = this.getBgmFadeScale(f.name) * val;
 		}
 	}
 
@@ -1932,26 +1941,136 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
-	playBgm(bgmName: string) {
-		if (this.scene && this.vnt && bgmName) {
-			let vol = this.getBgmVolume();
-			if (this.vnt.bgm && this.vnt.bgm != bgmName) {
-				this.scene.game.lib("audio").musics[this.vnt.bgm].stop();
-				this.scene.game.lib("audio").musics[bgmName].volume = vol;
-				this.scene.game.lib("audio").musics[bgmName].play();
-				this.vnt.bgm = bgmName;
-			} else if (!this.vnt.bgm) {
-				this.scene.game.lib("audio").musics[bgmName].volume = vol;
-				this.scene.game.lib("audio").musics[bgmName].play();
-				this.vnt.bgm = bgmName;
+	private getBgmFadeScale(name: string): number {
+		for (let i = this.bgmFades.length - 1; i >= 0; i--) {
+			let f = this.bgmFades[i];
+			if (f.name === name) {
+				let t = f.duration > 0 ? Math.min(1, f.elapsed / f.duration) : 1;
+				return f.from + (f.to - f.from) * t;
+			}
+		}
+		return 1.0;
+	}
+
+	private removeBgmFade(name: string) {
+		for (let i = this.bgmFades.length - 1; i >= 0; i--) {
+			if (this.bgmFades[i].name === name) this.bgmFades.splice(i, 1);
+		}
+	}
+
+	private flushBgmFades() {
+		if (!this.bgmFades || this.bgmFades.length <= 0) return;
+		let audio = this.scene && this.scene.game ? this.scene.game.lib("audio") : null;
+		let vol = this.getBgmVolume();
+		for (let f of this.bgmFades) {
+			let music = audio && audio.musics ? audio.musics[f.name] : null;
+			if (!music) continue;
+			if (f.stopOnDone) {
+				music.stop();
+				music.volume = vol;
+			} else {
+				music.volume = f.to * vol;
+			}
+		}
+		this.bgmFades = [];
+	}
+
+	private updateBgmFade(scene: OGE2D.Scene, time: number) {
+		if (!this.bgmFades || this.bgmFades.length <= 0) return;
+		if (!scene || scene.paused) return;
+		let audio = scene.game ? scene.game.lib("audio") : null;
+		if (!audio || !audio.musics) {
+			this.bgmFades = [];
+			return;
+		}
+		let vol = this.getBgmVolume();
+		for (let i = this.bgmFades.length - 1; i >= 0; i--) {
+			let f = this.bgmFades[i];
+			let music = audio.musics[f.name];
+			if (!music) {
+				this.bgmFades.splice(i, 1);
+				continue;
+			}
+			f.elapsed += time;
+			let t = f.duration > 0 ? Math.min(1, f.elapsed / f.duration) : 1;
+			let scale = f.from + (f.to - f.from) * t;
+			music.volume = scale * vol;
+			if (t >= 1) {
+				this.bgmFades.splice(i, 1);
+				if (f.stopOnDone && (!this.vnt || this.vnt.bgm !== f.name)) {
+					music.stop();
+					music.volume = vol;
+				}
 			}
 		}
 	}
 
-	stopBgm() {
-		if (this.scene && this.vnt && this.vnt.bgm) {
-			this.scene.game.lib("audio").musics[this.vnt.bgm].stop();
+	playBgm(bgmName: string, fadeMs: number = 0) {
+		if (!this.scene || !this.vnt || !bgmName) return;
+		let audio = this.scene.game ? this.scene.game.lib("audio") : null;
+		if (!audio || !audio.musics || !audio.musics[bgmName]) return;
+		let ms = Math.max(0, fadeMs || 0);
+		let vol = this.getBgmVolume();
+		let newMusic = audio.musics[bgmName];
+
+		if (this.vnt.bgm && this.vnt.bgm !== bgmName) {
+			let oldName = this.vnt.bgm;
+			let oldMusic = audio.musics[oldName];
+			let oldScale = this.getBgmFadeScale(oldName);
+			this.removeBgmFade(oldName);
+			if (oldMusic) {
+				if (ms > 0) {
+					this.bgmFades.push({ name: oldName, from: oldScale, to: 0, elapsed: 0, duration: ms, stopOnDone: true });
+				} else {
+					oldMusic.stop();
+					oldMusic.volume = vol;
+				}
+			}
+		} else if (this.vnt.bgm === bgmName) {
+			let curScale = this.getBgmFadeScale(bgmName);
+			this.removeBgmFade(bgmName);
+			if (ms > 0 && curScale < 1.0) {
+				this.bgmFades.push({ name: bgmName, from: curScale, to: 1.0, elapsed: 0, duration: ms, stopOnDone: false });
+			} else {
+				newMusic.volume = vol;
+			}
+			return;
+		}
+
+		let prevScale = this.bgmFades.some((f) => f.name === bgmName) ? this.getBgmFadeScale(bgmName) : 0;
+		this.removeBgmFade(bgmName);
+		this.vnt.bgm = bgmName;
+		if (ms > 0) {
+			newMusic.volume = prevScale * vol;
+			newMusic.play();
+			this.bgmFades.push({ name: bgmName, from: prevScale, to: 1.0, elapsed: 0, duration: ms, stopOnDone: false });
+		} else {
+			newMusic.volume = vol;
+			newMusic.play();
+		}
+	}
+
+	stopBgm(fadeMs: number = 0) {
+		if (!this.scene || !this.vnt) return;
+		let audio = this.scene.game ? this.scene.game.lib("audio") : null;
+		let ms = Math.max(0, fadeMs || 0);
+		if (this.vnt.bgm) {
+			let name = this.vnt.bgm;
+			let music = audio && audio.musics ? audio.musics[name] : null;
+			let curScale = this.getBgmFadeScale(name);
+			this.removeBgmFade(name);
 			this.vnt.bgm = "";
+			if (music) {
+				if (ms > 0) {
+					this.bgmFades.push({ name: name, from: curScale, to: 0, elapsed: 0, duration: ms, stopOnDone: true });
+				} else {
+					music.stop();
+					music.volume = this.getBgmVolume();
+				}
+			}
+		}
+		if (ms <= 0) {
+			this.flushBgmFades();
 		}
 	}
 

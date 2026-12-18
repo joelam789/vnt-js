@@ -19,6 +19,7 @@ blue = #0000FF
 
 ## music
 bgm1 = easy-lemon.mp3
+bgm2 = Running_to_the_Gate.mp3
 
 ## voice
 v1 = v-01.wav
@@ -87,6 +88,8 @@ Or still needs something <style name=red>more</style> ... ?
 
 # show-bg bg2 fade 500 easeOut
 
+# play-bgm bgm2 fade 2000
+
 # run-macro show-miki
 
 c1
@@ -128,6 +131,8 @@ c2
 ### plot night-talk
 
 # show-bg bg3
+
+# play-bgm bgm1 fade 2000
 
 <!-- # check-var (times > 0) q1 q2 -->
 
