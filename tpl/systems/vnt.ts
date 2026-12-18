@@ -39,6 +39,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	activeSoundScales: any = {};
 	waitTimer: { sprite: any, remaining: number } = null;
 	shakeState: { sprite: any, target: any, origX: number, origY: number, intensity: number, duration: number, elapsed: number, dir: string, waiting: boolean } = null;
+	flashOverlay: any = null;
+	flashState: { sprite: any, stage: any, duration: number, elapsed: number, fadeIn: number, maxAlpha: number, waiting: boolean } = null;
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
@@ -62,6 +64,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	activate(scene: OGE2D.Scene) {
 		this.stopSound();
 		this.cancelShake();
+		this.cancelFlash();
 		if (this.uiHidden) this.setUiHidden(false);
 		this.dialog = null;
 		this.histbox = null;
@@ -180,6 +183,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.updateSkip(scene, time);
 		this.updateWait(scene, time);
 		this.updateShake(scene, time);
+		this.updateFlash(scene, time);
 		this.updateAuto(scene, time);
 	}
 
@@ -691,7 +695,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			return;
 		}
 
-		if (this.waitTimer || (this.shakeState && this.shakeState.waiting)) {
+		if (this.waitTimer || (this.shakeState && this.shakeState.waiting) || (this.flashState && this.flashState.waiting)) {
 			this.autoElapsed = 0;
 			return;
 		}
@@ -878,6 +882,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.setUiHidden(false);
 		this.waitTimer = null;
 		this.cancelShake();
+		this.cancelFlash();
 		this.stopSound();
 		this.stopSkip();
 		this.stopAuto();
@@ -1793,6 +1798,138 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let oy = s.dir === "x" ? 0 : Math.round((Math.random() * 2 - 1) * amp);
 		s.target.x = s.origX + ox;
 		s.target.y = s.origY + oy;
+	}
+
+	private parseFlashColor(color: any): number {
+		if (typeof color === "number" && !isNaN(color)) return color & 0xffffff;
+		if (typeof color !== "string") return 0xffffff;
+		let s = color.trim().toLowerCase();
+		let named: any = {
+			white: 0xffffff, black: 0x000000, red: 0xff0000, green: 0x00ff00,
+			blue: 0x0000ff, yellow: 0xffff00, cyan: 0x00ffff, magenta: 0xff00ff,
+			orange: 0xff8800, pink: 0xff88cc, purple: 0x9933ff, gold: 0xffd700, crimson: 0xdc143c
+		};
+		if (named[s] !== undefined) return named[s];
+		if (s.indexOf("#") === 0) s = s.substring(1);
+		else if (s.indexOf("0x") === 0) s = s.substring(2);
+		if (s.length === 3) {
+			s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+		}
+		let parsed = parseInt(s, 16);
+		return isNaN(parsed) ? 0xffffff : (parsed & 0xffffff);
+	}
+
+	private ensureFlashOverlay(game: any): any {
+		if (this.flashOverlay) return this.flashOverlay;
+		let disp = game && game.components ? game.components["display"] : null;
+		let pixi = disp ? disp.pixi : null;
+		let pixiNs: any = (window as any).PIXI;
+		if (!pixi || !pixi.renderer || !pixiNs) return null;
+		let rect = new pixiNs.Graphics().rect(0, 0, 1, 1).fill(0xffffff);
+		let tex = pixi.renderer.generateTexture({ target: rect, resolution: 1, textureSourceOptions: { scaleMode: "nearest" } });
+		let spr = new pixiNs.Sprite(tex);
+		spr.eventMode = "none";
+		this.flashOverlay = spr;
+		return spr;
+	}
+
+	flash(plotspr: any, color: string | number = "#ffffff", duration: number = 400, shouldWait: boolean = true, maxAlpha: number = 1.0): boolean {
+		if (!this.scene || !duration || duration <= 0) return false;
+		if (this.canSkipWait(plotspr)) return false;
+		let game: any = this.scene.game;
+		let disp = game && game.components ? game.components["display"] : null;
+		let stage = disp ? disp.object : null;
+		let overlay = this.ensureFlashOverlay(game);
+		if (!stage || !overlay) return false;
+		if (this.flashState) this.finishFlash();
+
+		let gw = (game && game.width) || (disp && disp.width) || 1280;
+		let gh = (game && game.height) || (disp && disp.height) || 720;
+		overlay.x = 0;
+		overlay.y = 0;
+		overlay.scale.set(gw, gh);
+		overlay.tint = this.parseFlashColor(color);
+		overlay.alpha = 0.0;
+		overlay.visible = true;
+		stage.addChild(overlay);
+
+		let fadeIn = Math.min(80, Math.round(duration * 0.2));
+		if (fadeIn <= 0) {
+			overlay.alpha = maxAlpha;
+		}
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		this.flashState = {
+			sprite: plotspr,
+			stage: stage,
+			duration: duration,
+			elapsed: 0,
+			fadeIn: fadeIn,
+			maxAlpha: maxAlpha,
+			waiting: waiting
+		};
+		return waiting;
+	}
+
+	private removeFlashOverlay() {
+		let f = this.flashState;
+		if (this.flashOverlay) {
+			this.flashOverlay.alpha = 0.0;
+			this.flashOverlay.visible = false;
+			if (this.flashOverlay.parent) {
+				this.flashOverlay.parent.removeChild(this.flashOverlay);
+			} else if (f && f.stage && f.stage.removeChild) {
+				try { f.stage.removeChild(this.flashOverlay); } catch (e) {}
+			}
+		}
+	}
+
+	private cancelFlash() {
+		if (!this.flashState) return;
+		this.removeFlashOverlay();
+		this.flashState = null;
+	}
+
+	private finishFlash() {
+		let f = this.flashState;
+		this.removeFlashOverlay();
+		this.flashState = null;
+		if (f && f.waiting && f.sprite && f.sprite.active && f.sprite.plot) {
+			f.sprite.plot.signal("vnt-flash");
+		}
+	}
+
+	private updateFlash(scene: OGE2D.Scene, time: number) {
+		let f = this.flashState;
+		if (!f) return;
+		if (!scene || !this.flashOverlay || (f.sprite && f.sprite.scene !== scene)) {
+			this.cancelFlash();
+			return;
+		}
+		if (scene.paused
+			|| (this.savebox && this.savebox.active)
+			|| (this.histbox && this.histbox.active)
+			|| (this.settingsbox && this.settingsbox.active)) {
+			this.flashOverlay.visible = false;
+			return;
+		}
+		this.flashOverlay.visible = true;
+		if (this.canSkipWait(f.sprite)) {
+			this.finishFlash();
+			return;
+		}
+		f.elapsed += time;
+		if (f.elapsed >= f.duration) {
+			this.finishFlash();
+			return;
+		}
+		if (f.fadeIn > 0 && f.elapsed < f.fadeIn) {
+			this.flashOverlay.alpha = f.maxAlpha * (f.elapsed / f.fadeIn);
+		} else {
+			let outDur = Math.max(1, f.duration - f.fadeIn);
+			let t = (f.elapsed - f.fadeIn) / outDur;
+			let inv = 1 - t;
+			this.flashOverlay.alpha = f.maxAlpha * inv * inv;
+		}
 	}
 
 	playBgm(bgmName: string) {

@@ -22,6 +22,7 @@ export class GamePlot {
         yield sprite.plot.wait();
         dialog.open(sprite, "Jason Brown", ["还有一些科幻小说，比如", "《八十天环游世界》、《时间机器》、", "《科学怪人》、《太空漫游2001》、", "《指环王》、《哈利波特》...... 等等", ]);
         yield sprite.plot.wait();
+        if (scene.sys("vnt").flash(sprite, "#ffffff", 300, false)) yield sprite.plot.wait("vnt-flash");
         dialog.open(sprite, "Cindy Lam", ["那你读的书还真不少哟！", ]);
         yield sprite.plot.wait();
         dialog.open(sprite, "Jason Brown", ["嘿嘿，算半个小说迷吧", ]);
