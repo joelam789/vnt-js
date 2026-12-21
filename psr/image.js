@@ -2,7 +2,7 @@
 const fs = require("fs");
 const version = "0.0.1";
 
-function genJson(ctx, imgName, imgPath, scaleX, scaleY) {
+function genJson(ctx, imgName, imgPath, scaleX, scaleY, speakerKey) {
     if (ctx.subpath && ctx.setting) {
         let jsonobj = {
             active: false, // no showing by default
@@ -26,6 +26,10 @@ function genJson(ctx, imgName, imgPath, scaleX, scaleY) {
                 }
             }
         };
+        if (speakerKey) {
+            let speakerName = ctx.characters && ctx.characters.has(speakerKey) ? ctx.characters.get(speakerKey) : speakerKey;
+            jsonobj.components.vnt = { speaker: speakerKey, speakerName: speakerName };
+        }
         let jsonstr = JSON.stringify(jsonobj, null, 4);
         let jsonfile = ctx.subpath + "/" + imgName + ".json";
         fs.writeFileSync(jsonfile, jsonstr, 'utf8');
@@ -49,8 +53,8 @@ exports.parse = function (lines, ctx) {
         });
     }
     nameMap.forEach((value, key) => {
-        let parts = value.split(' ');
-        genJson(ctx, key, parts[0], parts[1], parts[2]);
+        let parts = value.split(' ').filter(function (item) { return item.length > 0; });
+        genJson(ctx, key, parts[0], parts[1], parts[2], parts[3] || "");
     });
 
     return ctx;

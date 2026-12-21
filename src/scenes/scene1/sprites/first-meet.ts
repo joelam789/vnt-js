@@ -32,6 +32,7 @@ export class GamePlot {
         dialog.open(sprite, "Jason Brown", ["\"That's great to hear.\"", ]);
         yield sprite.plot.wait();
         if (scene.sys("vnt").hideImg(sprite, "miki1", "to-left-right", 400, 60, "")) yield sprite.plot.wait("vnt-fx");
+        if (scene.sys("vnt").transformTint(sprite, "bg1", "#ffccaa", 0, "", true)) yield sprite.plot.wait("vnt-xf");
         dialog.open(sprite, "???", ["So it's the end ... ?", ]);
         yield sprite.plot.wait();
         dialog.open(sprite, "???", ["Or still needs something "], 50, true);

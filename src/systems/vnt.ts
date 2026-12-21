@@ -32,6 +32,15 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	currentLineRead: boolean = false;
 	pendingPlot: boolean = false;
 	uiHidden: boolean = false;
+	monologueMode: boolean = false;
+	dialogFont: { family: string, size: number, color: string, x: number, y: number } = {
+		family: "Verdana",
+		size: 16,
+		color: "#ffffff",
+		x: 35,
+		y: 45
+	};
+	private _blankPanelTex: any = null;
 	hideKeyDown: boolean = false;
 	escKeyDown: boolean = false;
 	uiRestoreTime: number = 0;
@@ -107,9 +116,15 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			console.log(this.histbox);
 			if (!this.vnt.times) this.vnt.times = 1;
 			else this.vnt.times += 1;
+			if (this.vnt.monologue) this.monologueMode = true;
+			else if (this.monologueMode) this.vnt.monologue = true;
+			if (this.vnt.dialogFont) this.dialogFont = this.normalizeDialogFont(this.vnt.dialogFont);
+			else this.vnt.dialogFont = this.normalizeDialogFont(this.dialogFont);
 			this.ensureHistory();
 			this.updateSkipButtonState();
 			this.updateAutoButtonState();
+			this.applyDialogFont();
+			this.applyDialogChrome();
 		}
 		this.fitCanvas(scene ? scene.game : null);
 	}
@@ -864,7 +879,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 					anchor: {
 						x: pixiSpr.anchor.x,
 						y: pixiSpr.anchor.y
-					}
+					},
+					tint: this.getBaseTint(pixiSpr),
+					bright: this.getBright(pixiSpr),
+					blur: this.getBlur(pixiSpr)
 				};
 				newOne.displays.push(display);
 				continue;
@@ -905,6 +923,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			return;
 		}
 		if (this.scene) this.scene.reset();
+		if (this.vnt) this.monologueMode = !!this.vnt.monologue;
+		if (this.vnt && this.vnt.dialogFont) this.dialogFont = this.normalizeDialogFont(this.vnt.dialogFont);
+		this.applyDialogFont();
+		this.applyDialogChrome();
 		if (oldOne.bgm) this.playBgm(oldOne.bgm);
 		else this.stopBgm();
 		if (!oldOne.displays || oldOne.displays.length <= 0) return;
@@ -922,6 +944,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				pixiSpr.scale.y = display.scale.y;
 				pixiSpr.anchor.x = display.anchor.x;
 				pixiSpr.anchor.y = display.anchor.y;
+				this.setBaseTint(pixiSpr, typeof display.tint === "number" ? display.tint : 0xffffff);
+				this.setBright(pixiSpr, typeof display.bright === "number" ? display.bright : 1);
+				this.setBlur(pixiSpr, typeof display.blur === "number" ? display.blur : 0);
 			}
 			if (spr) spr.active = display.active;
 			
@@ -975,6 +1000,138 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	getDialog() {
 		return this.dialog;
+	}
+
+	isMonologue(): boolean {
+		return this.monologueMode;
+	}
+
+	private dialogButtonNames(): string[] {
+		return ["vnt-button-save1", "vnt-button-load1", "vnt-button-settings1", "vnt-button-history1", "vnt-button-skip1", "vnt-button-auto1", "vnt-button-hide1"];
+	}
+
+	private blankPanelTexture(): any {
+		if (this._blankPanelTex) return this._blankPanelTex;
+		let canv = document.createElement("canvas");
+		canv.width = 64;
+		canv.height = 64;
+		let ctx = canv.getContext("2d");
+		if (ctx) ctx.clearRect(0, 0, 64, 64);
+		this._blankPanelTex = PIXI.Texture.from(canv as any, true);
+		return this._blankPanelTex;
+	}
+
+	applyDialogChrome() {
+		if (!this.scene) return;
+		let box: any = this.scene.sprites["vnt-dialog-box1"];
+		let speaker = this.scene.sprites["vnt-dialog-speaker1"];
+		let boxObj = box && box.get("display") ? box.get("display").object : null;
+		if (box && boxObj) {
+			if (!box.custom) box.custom = {};
+			if (!box.custom.panelTexture) box.custom.panelTexture = boxObj.texture;
+			boxObj.texture = this.monologueMode ? this.blankPanelTexture() : box.custom.panelTexture;
+		}
+		if (speaker && this.monologueMode) speaker.active = false;
+		else if (speaker && box && box.active) speaker.active = true;
+		let buttons = this.dialogButtonNames();
+		for (let i = 0; i < buttons.length; i++) {
+			let btn = this.scene.sprites[buttons[i]];
+			if (btn) btn.active = !this.monologueMode;
+		}
+		let text = this.scene.sprites["vnt-dialog-text1"];
+		if (text && text.code && text.code.relayout) text.code.relayout();
+		this.placeDialogCursor();
+	}
+
+	placeDialogCursor() {
+		if (!this.scene) return;
+		let cursor = this.scene.sprites["vnt-dialog-cursor1"];
+		let box = this.scene.sprites["vnt-dialog-box1"];
+		let text = this.scene.sprites["vnt-dialog-text1"];
+		let cursorObj = cursor && cursor.get("display") ? cursor.get("display").object : null;
+		let boxObj = box && box.get("display") ? box.get("display").object : null;
+		if (!cursorObj || !boxObj) return;
+		if (!this.monologueMode) {
+			cursorObj.x = 570;
+			cursorObj.y = 140;
+			return;
+		}
+		let gamew = this.scene.game.width;
+		let gameh = this.scene.game.height;
+		let blockBottom = text && text.code && text.code.blockBottom != undefined ? text.code.blockBottom : gameh / 2;
+		cursorObj.x = gamew / 2 - boxObj.x;
+		cursorObj.y = blockBottom + 28 - boxObj.y;
+	}
+
+	private normalizeDialogFont(font: any) {
+		let next = {
+			family: "Verdana",
+			size: 16,
+			color: "#ffffff",
+			x: 35,
+			y: 45
+		};
+		if (!font) return next;
+		if (font.family) next.family = String(font.family);
+		if (typeof font.size === "number" && !isNaN(font.size) && font.size > 0) next.size = font.size;
+		if (font.color) next.color = String(font.color);
+		if (typeof font.x === "number" && !isNaN(font.x)) next.x = font.x;
+		if (typeof font.y === "number" && !isNaN(font.y)) next.y = font.y;
+		return next;
+	}
+
+	getDialogFont() {
+		return this.dialogFont;
+	}
+
+	private isDialogTextSprite(spr: OGE2D.Sprite): boolean {
+		if (!spr) return false;
+		if (spr.name === "vnt-dialog-text1") return true;
+		let origin: any = (spr as any).origin;
+		return !!(origin && origin.name === "vnt-dialog-text1");
+	}
+
+	applyDialogFont() {
+		if (!this.scene || !this.dialogFont) return;
+		for (let spr of this.scene.spriteList) {
+			if (!this.isDialogTextSprite(spr)) continue;
+			let obj = spr.get("display") ? spr.get("display").object : null;
+			if (!obj || !obj.style) continue;
+			obj.style.fontFamily = this.dialogFont.family;
+			obj.style.fontSize = this.dialogFont.size;
+		}
+		let text = this.scene.sprites["vnt-dialog-text1"];
+		if (text && text.code && text.code.relayout) text.code.relayout();
+	}
+
+	setDialogFont(font: any) {
+		let next = this.normalizeDialogFont(this.dialogFont);
+		if (font) {
+			if (font.family) next.family = String(font.family);
+			if (typeof font.size === "number" && !isNaN(font.size) && font.size > 0) next.size = font.size;
+			if (font.color) next.color = String(font.color);
+			if (typeof font.x === "number" && !isNaN(font.x)) next.x = font.x;
+			if (typeof font.y === "number" && !isNaN(font.y)) next.y = font.y;
+		}
+		this.dialogFont = next;
+		if (this.vnt) this.vnt.dialogFont = this.normalizeDialogFont(next);
+		this.applyDialogFont();
+		if (this.scene) {
+			let text: any = this.scene.sprites["vnt-dialog-text1"];
+			if (text && text.code && text.code.applyFontColor) text.code.applyFontColor();
+		}
+	}
+
+	hideDialog() {
+		this.monologueMode = true;
+		if (this.vnt) this.vnt.monologue = true;
+		this.applyDialogChrome();
+	}
+
+	showDialog() {
+		this.monologueMode = false;
+		if (this.vnt) this.vnt.monologue = false;
+		this.applyDialogChrome();
 	}
 
 	getActivePlotName() {
@@ -1200,6 +1357,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.stopAuto();
 		this.stopVoice();
 		this.stopSound();
+		this.showDialog();
+		this.dialogFont = this.normalizeDialogFont(null);
+		if (this.vnt) this.vnt.dialogFont = this.normalizeDialogFont(null);
 		if (trans && trans.callScene) {
 			trans.callScene(sceneName);
 		}
@@ -1554,6 +1714,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		newImg.active = true;
 		newObj.x = oldObj.x;
 		newObj.y = oldObj.y;
+		newObj.scale.x = oldObj.scale.x;
+		newObj.scale.y = oldObj.scale.y;
+		this.setBaseTint(newObj, this.getBaseTint(oldObj));
+		this.setBright(newObj, this.getBright(oldObj));
+		this.setBlur(newObj, this.getBlur(oldObj));
 
 		if (oldName === newName || ms <= 0 || !tween || skip) {
 			tween && tween.get(oldObj);
@@ -1572,6 +1737,378 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		});
 		tween.get(newObj).to({ alpha: 1.0 }, ms, ease).call(() => this.signalFx(plotspr));
 		return true;
+	}
+
+	private getTransformTarget(target: string): any {
+		if (!this.scene || !target) return null;
+		let spr = this.scene.spr(target);
+		if (!spr || !spr.template) return null;
+		if (spr.template !== "vnt-img" && spr.template !== "vnt-bg") return null;
+		let obj = spr.get("display") ? spr.get("display").object : null;
+		return obj || null;
+	}
+
+	private rgbOfTint(tint: number): { r: number, g: number, b: number } {
+		let n = (typeof tint === "number" && !isNaN(tint)) ? (tint & 0xffffff) : 0xffffff;
+		return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+	}
+
+	private applyTintRgb(obj: any, rgb: { r: number, g: number, b: number }) {
+		if (!obj || !rgb) return;
+		let r = Math.max(0, Math.min(255, Math.round(rgb.r)));
+		let g = Math.max(0, Math.min(255, Math.round(rgb.g)));
+		let b = Math.max(0, Math.min(255, Math.round(rgb.b)));
+		obj.tint = (r << 16) | (g << 8) | b;
+	}
+
+	private xfState(obj: any): any {
+		if (!obj.__vntXf) {
+			obj.__vntXf = {
+				tint: typeof obj.tint === "number" ? (obj.tint & 0xffffff) : 0xffffff,
+				bright: 1,
+				blur: 0,
+				filter: null
+			};
+		}
+		return obj.__vntXf;
+	}
+
+	getBaseTint(obj: any): number {
+		if (!obj) return 0xffffff;
+		let st = obj.__vntXf;
+		if (st && typeof st.tint === "number") return st.tint & 0xffffff;
+		return typeof obj.tint === "number" ? (obj.tint & 0xffffff) : 0xffffff;
+	}
+
+	private getBright(obj: any): number {
+		let st = obj && obj.__vntXf;
+		return st && typeof st.bright === "number" ? st.bright : 1;
+	}
+
+	private getBlur(obj: any): number {
+		let st = obj && obj.__vntXf;
+		if (st && typeof st.blur === "number") return st.blur;
+		let filter = obj && obj.__vntXf && obj.__vntXf.filter;
+		return filter && typeof filter.strength === "number" ? filter.strength : 0;
+	}
+
+	private normalizeBright(level: number): number {
+		if (typeof level !== "number" || isNaN(level)) return 1;
+		if (level > 1.5) level = level / 100;
+		if (level < 0) level = 0;
+		if (level > 1.5) level = 1.5;
+		return level;
+	}
+
+	private paintTint(obj: any) {
+		if (!obj) return;
+		let st = this.xfState(obj);
+		let rgb = this.rgbOfTint(st.tint);
+		let bright = typeof st.bright === "number" ? st.bright : 1;
+		this.applyTintRgb(obj, { r: rgb.r * bright, g: rgb.g * bright, b: rgb.b * bright });
+	}
+
+	setBaseTint(obj: any, tint: number) {
+		let st = this.xfState(obj);
+		st.tint = (typeof tint === "number" && !isNaN(tint)) ? (tint & 0xffffff) : 0xffffff;
+		this.paintTint(obj);
+	}
+
+	setBright(obj: any, level: number) {
+		let st = this.xfState(obj);
+		st.bright = this.normalizeBright(level);
+		this.paintTint(obj);
+	}
+
+	private ensureBlurFilter(obj: any): any {
+		let pixiNs: any = (window as any).PIXI;
+		if (!obj || !pixiNs || !pixiNs.BlurFilter) return null;
+		let st = this.xfState(obj);
+		if (!st.filter) {
+			st.filter = new pixiNs.BlurFilter({ strength: 0, quality: 3 });
+		}
+		let filters = obj.filters;
+		let attached = false;
+		if (filters && filters.length) {
+			for (let i = 0; i < filters.length; i++) {
+				if (filters[i] === st.filter) attached = true;
+			}
+		}
+		if (!attached) obj.filters = [st.filter];
+		return st.filter;
+	}
+
+	setBlur(obj: any, strength: number) {
+		if (!obj) return;
+		let st = this.xfState(obj);
+		let value = typeof strength === "number" && !isNaN(strength) ? strength : 0;
+		if (value < 0) value = 0;
+		if (value > 32) value = 32;
+		st.blur = value;
+		if (value <= 0) {
+			if (st.filter) st.filter.strength = 0;
+			obj.filters = [];
+			return;
+		}
+		let filter = this.ensureBlurFilter(obj);
+		if (filter) filter.strength = value;
+	}
+
+	private listTransformTargets(target: string, includeBg: boolean): Array<any> {
+		let list = [];
+		if (!this.scene || !target) return list;
+		if (target === "all") {
+			for (let spr of this.scene.spriteList) {
+				if (!spr.template || !spr.active) continue;
+				if (spr.template === "vnt-img" || (includeBg && spr.template === "vnt-bg")) {
+					let obj = spr.get("display") ? spr.get("display").object : null;
+					if (obj) list.push({ spr: spr, obj: obj });
+				}
+			}
+			return list;
+		}
+		let obj = this.getTransformTarget(target);
+		let spr = this.scene.spr(target);
+		if (obj && spr) list.push({ spr: spr, obj: obj });
+		return list;
+	}
+
+	private waitGroup(plotspr: any, total: number, shouldWait: boolean): { left: number, done: () => void } {
+		let group = {
+			left: total,
+			done: () => {
+				group.left--;
+				if (group.left <= 0 && shouldWait && plotspr && plotspr.active && plotspr.plot) {
+					plotspr.plot.signal("vnt-xf");
+				}
+			}
+		};
+		return group;
+	}
+
+	transformScale(plotspr: any, target: string, sx: number, sy: number, duration: number = 0, easeName: string = "", shouldWait: boolean = true): boolean {
+		let obj = this.getTransformTarget(target);
+		if (!obj || !obj.scale) return false;
+		if (typeof sx !== "number" || isNaN(sx)) return false;
+		if (typeof sy !== "number" || isNaN(sy)) sy = sx;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+		if (ms <= 0 || !tween || skip) {
+			tween && tween.get(obj.scale);
+			obj.scale.x = sx;
+			obj.scale.y = sy;
+			return false;
+		}
+		let ease = this.resolveEase(easeName);
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		tween.get(obj.scale).to({ x: sx, y: sy }, ms, ease).call(() => {
+			obj.scale.x = sx;
+			obj.scale.y = sy;
+			if (waiting) plotspr.plot.signal("vnt-xf");
+		});
+		return waiting;
+	}
+
+	transformTint(plotspr: any, target: string, color: string | number, duration: number = 0, easeName: string = "", shouldWait: boolean = true): boolean {
+		let obj = this.getTransformTarget(target);
+		if (!obj) return false;
+		let to = this.parseFlashColor(color === "none" || color === "reset" ? "#ffffff" : color);
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+		if (ms <= 0 || !tween || skip) {
+			this.setBaseTint(obj, to);
+			return false;
+		}
+		let from = this.rgbOfTint(this.getBaseTint(obj));
+		let dest = this.rgbOfTint(to);
+		let rgb = { r: from.r, g: from.g, b: from.b };
+		let ease = this.resolveEase(easeName);
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		let tw = tween.get(rgb).to({ r: dest.r, g: dest.g, b: dest.b }, ms, ease);
+		let onChange = () => {
+			let st = this.xfState(obj);
+			st.tint = ((Math.round(rgb.r) & 255) << 16) | ((Math.round(rgb.g) & 255) << 8) | (Math.round(rgb.b) & 255);
+			this.paintTint(obj);
+		};
+		if (tw && typeof tw.on === "function") tw.on("change", onChange);
+		else if (tw && typeof tw.addEventListener === "function") tw.addEventListener("change", onChange);
+		tw.call(() => {
+			this.setBaseTint(obj, to);
+			if (waiting) plotspr.plot.signal("vnt-xf");
+		});
+		return waiting;
+	}
+
+	transformFlip(plotspr: any, target: string, axis: string = "x", mode: string = "toggle", duration: number = 0, easeName: string = "", shouldWait: boolean = true): boolean {
+		let obj = this.getTransformTarget(target);
+		if (!obj || !obj.scale) return false;
+		let key = axis === "y" ? "y" : "x";
+		let cur = obj.scale[key];
+		if (typeof cur !== "number" || cur === 0) cur = key === "x" ? 1 : 1;
+		let mag = Math.abs(cur);
+		let next = cur;
+		if (mode === "on") next = -mag;
+		else if (mode === "off") next = mag;
+		else next = -cur;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+		if (next === cur || ms <= 0 || !tween || skip) {
+			obj.scale[key] = next;
+			return false;
+		}
+		let ease = this.resolveEase(easeName);
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		let props: any = {};
+		props[key] = next;
+		tween.get(obj.scale).to(props, ms, ease).call(() => {
+			obj.scale[key] = next;
+			if (waiting) plotspr.plot.signal("vnt-xf");
+		});
+		return waiting;
+	}
+
+	transformBright(plotspr: any, target: string, level: number, duration: number = 0, easeName: string = "", shouldWait: boolean = true): boolean {
+		let items = this.listTransformTargets(target, target === "all" ? false : true);
+		if (target !== "all") items = this.listTransformTargets(target, true);
+		if (items.length <= 0) return false;
+		let bright = this.normalizeBright(level);
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+		if (ms <= 0 || !tween || skip) {
+			for (let item of items) this.setBright(item.obj, bright);
+			return false;
+		}
+		let ease = this.resolveEase(easeName);
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		let group = this.waitGroup(plotspr, items.length, waiting);
+		for (let item of items) {
+			let obj = item.obj;
+			let holder = { v: this.getBright(obj) };
+			let tw = tween.get(holder).to({ v: bright }, ms, ease);
+			let onChange = () => this.setBright(obj, holder.v);
+			if (tw && typeof tw.on === "function") tw.on("change", onChange);
+			else if (tw && typeof tw.addEventListener === "function") tw.addEventListener("change", onChange);
+			tw.call(() => {
+				this.setBright(obj, bright);
+				group.done();
+			});
+		}
+		return waiting;
+	}
+
+	transformFocus(plotspr: any, target: string, dim: number = 0.55, duration: number = 0, easeName: string = "", shouldWait: boolean = true): boolean {
+		if (!this.scene) return false;
+		let dimLevel = this.normalizeBright(dim);
+		if (target === "none" || target === "off" || target === "reset") {
+			return this.transformBright(plotspr, "all", 1, duration, easeName, shouldWait);
+		}
+		let focusSpr = this.scene.spr(target);
+		if (!focusSpr || focusSpr.template !== "vnt-img") return false;
+		let pending = 0;
+		let jobs: Array<{ name: string, level: number }> = [];
+		for (let spr of this.scene.spriteList) {
+			if (spr.template !== "vnt-img" || !spr.active) continue;
+			jobs.push({ name: spr.name, level: spr.name === target ? 1 : dimLevel });
+		}
+		if (jobs.length <= 0) return false;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+		if (ms <= 0 || !tween || skip) {
+			for (let job of jobs) {
+				let obj = this.getTransformTarget(job.name);
+				if (obj) this.setBright(obj, job.level);
+			}
+			return false;
+		}
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		let group = this.waitGroup(plotspr, jobs.length, waiting);
+		let ease = this.resolveEase(easeName);
+		for (let job of jobs) {
+			let obj = this.getTransformTarget(job.name);
+			if (!obj) {
+				group.done();
+				continue;
+			}
+			let holder = { v: this.getBright(obj) };
+			let tw = tween.get(holder).to({ v: job.level }, ms, ease);
+			let onChange = () => this.setBright(obj, holder.v);
+			if (tw && typeof tw.on === "function") tw.on("change", onChange);
+			else if (tw && typeof tw.addEventListener === "function") tw.addEventListener("change", onChange);
+			tw.call(() => {
+				this.setBright(obj, job.level);
+				group.done();
+			});
+		}
+		pending = jobs.length;
+		return waiting && pending > 0;
+	}
+
+	applySpeakerFocus(speaker: string) {
+		if (!this.scene) return;
+		let bound = [];
+		for (let spr of this.scene.spriteList) {
+			if (spr.template !== "vnt-img" || !spr.active) continue;
+			let meta = spr.components && spr.components["vnt"] ? spr.components["vnt"] : null;
+			if (!meta || (!meta.speaker && !meta.speakerName)) continue;
+			bound.push(spr);
+		}
+		if (bound.length <= 0) return;
+		let matched = false;
+		for (let spr of bound) {
+			let meta = spr.components["vnt"];
+			if (speaker && (speaker === meta.speakerName || speaker === meta.speaker || speaker === spr.name)) matched = true;
+		}
+		for (let spr of bound) {
+			let meta = spr.components["vnt"];
+			let obj = spr.get("display") ? spr.get("display").object : null;
+			if (!obj) continue;
+			let isSpeaker = !!(speaker && (speaker === meta.speakerName || speaker === meta.speaker || speaker === spr.name));
+			this.setBright(obj, !matched || isSpeaker ? 1 : 0.55);
+		}
+	}
+
+	transformBlur(plotspr: any, target: string, strength: number, duration: number = 0, easeName: string = "", shouldWait: boolean = true): boolean {
+		let items = this.listTransformTargets(target, true);
+		if (items.length <= 0) return false;
+		let to = typeof strength === "number" && !isNaN(strength) ? strength : 0;
+		if (to < 0) to = 0;
+		if (to > 32) to = 32;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+		if (ms <= 0 || !tween || skip) {
+			for (let item of items) this.setBlur(item.obj, to);
+			return false;
+		}
+		let ease = this.resolveEase(easeName);
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		let group = this.waitGroup(plotspr, items.length, waiting);
+		for (let item of items) {
+			let obj = item.obj;
+			let from = this.getBlur(obj);
+			if (to > 0) this.ensureBlurFilter(obj);
+			let holder = { v: from };
+			let tw = tween.get(holder).to({ v: to }, ms, ease);
+			let onChange = () => {
+				if (holder.v > 0) {
+					let filter = this.ensureBlurFilter(obj);
+					if (filter) filter.strength = holder.v;
+					this.xfState(obj).blur = holder.v;
+				}
+			};
+			if (tw && typeof tw.on === "function") tw.on("change", onChange);
+			else if (tw && typeof tw.addEventListener === "function") tw.addEventListener("change", onChange);
+			tw.call(() => {
+				this.setBlur(obj, to);
+				group.done();
+			});
+		}
+		return waiting;
 	}
 
 	hideImg(plotspr: any, target: string, effect: string = "", duration: number = 0, endX: number = -200, easeName?: string): boolean {

@@ -38,4 +38,4 @@ Another ending... for now
 
 (go back)
 
-# call scene1
+# call scene1 wipe left 700

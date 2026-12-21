@@ -7,6 +7,7 @@ export class GamePlot {
         scene.sys("vnt").snapshot();
         if (scene.sys("vnt").showBg(sprite, "bg3", undefined, "", false)) yield sprite.plot.wait("vnt-fx");
         scene.sys("vnt").playBgm("easy-lemon", 2000);
+        if (scene.sys("vnt").transformFlip(sprite, "miki2", "x", "on", 300, "", true)) yield sprite.plot.wait("vnt-xf");
         sprite.active = false;
         scene.spr("q1").active = true;
     }

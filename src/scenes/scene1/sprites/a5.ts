@@ -10,6 +10,7 @@ export class GamePlot {
         if (scene.sys("vnt").hideImg(sprite, "miki2", "to-left-right", 400, 60, "easeIn")) yield sprite.plot.wait("vnt-fx");
         dialog.open(sprite, "", ["... ...", ]);
         yield sprite.plot.wait();
+        if (scene.sys("vnt").transformBlur(sprite, "bg3", 8, 0, "", true)) yield sprite.plot.wait("vnt-xf");
         dialog.open(sprite, "", ["Okay, this is the ending... for now", ]);
         yield sprite.plot.wait();
         dialog.open(sprite, "", ["(next scene)", ]);
@@ -18,7 +19,7 @@ export class GamePlot {
         if (true) {
             let trans: any = sprite.scene.systems["vtrans"];
             if (trans && !trans.isWorking()) {
-                trans.callScene("scene2");
+                trans.callScene("scene2", null, undefined, "crossfade", "");
                 return;
             }
         }

@@ -5,6 +5,7 @@ export class GamePlot {
         let tween = scene.sys("tween");
         let dialog = scene.sys("vnt").getDialog() ? scene.sys("vnt").getDialog().code : null;
         scene.sys("vnt").snapshot();
+        if (scene.sys("vnt").transformFocus(sprite, "miki2", 0.55, 0, "", true)) yield sprite.plot.wait("vnt-xf");
         dialog.open(sprite, "Cindy Lam", ["Then guess what kind of books I like to read?", ]);
         yield sprite.plot.wait();
         if (scene.sys("vnt").shake(sprite, 15, 600, "both", false)) yield sprite.plot.wait("vnt-shake");

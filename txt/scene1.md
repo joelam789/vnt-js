@@ -76,6 +76,8 @@ c2
 
 # hide-img miki1 to-left-right 60 400
 
+# transform tint bg1 #ffccaa
+
 ?
 So it's the end ... ?
 
@@ -109,6 +111,8 @@ c2
 c1
 那你平时喜欢看哪些书呢？
 
+# transform bright miki2 0.55
+
 c2
 一些武侠小说呀，比如
 《射雕英雄传》、《神雕侠侣》、
@@ -134,9 +138,15 @@ c2
 
 # play-bgm bgm1 fade 2000
 
+<!-- # transform scale miki2 0.7 0.6 fade 500 easeOut -->
+
+# transform flip miki2 on fade 300
+
 <!-- # check-var (times > 0) q1 q2 -->
 
 ### plot q1
+
+# transform focus miki2
 
 c1
 Then guess what kind of books I like to read?
@@ -196,6 +206,8 @@ Bingo! I like comic books best!
 
 ... ...
 
+# transform blur bg3 8
+
 Okay, this is the ending... for now
 
 <!--
@@ -205,4 +217,4 @@ Okay, this is the ending... for now
 
 (next scene)
 
-# call scene2
+# call scene2 crossfade

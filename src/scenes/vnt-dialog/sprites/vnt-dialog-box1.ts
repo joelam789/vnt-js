@@ -3,7 +3,7 @@ export class SceneDialogSpriteDialogBox1 {
     minHeight = 60;
 
     open(plotspr: any, speaker: string, words: Array<string>, speed: number = 50, more: boolean = false, 
-        color: string = "#FFFFFF", weight: string = "normal") {
+        color: string = "", weight: string = "normal") {
         let game = plotspr.game;
         let tween = plotspr.scene.sys("tween");
         let chatbox = plotspr.scene.sprites["vnt-dialog-box1"];
@@ -47,7 +47,12 @@ export class SceneDialogSpriteDialogBox1 {
             if (vntSys && vntSys.onDialogOpen) {
                 vntSys.onDialogOpen(plotspr);
             }
+            if (vntSys && vntSys.applySpeakerFocus) {
+                vntSys.applySpeakerFocus(speaker ? speaker : "");
+            }
             let skipping = vntSys && vntSys.isSkipping && vntSys.isSkipping();
+            let monologue = vntSys && vntSys.isMonologue && vntSys.isMonologue();
+            if (vntSys && vntSys.applyDialogChrome) vntSys.applyDialogChrome();
 
             //let history = chatmsg.custom.history ? chatmsg.custom.history : "";
             //chatmsg.custom.current = words.join("\n");
@@ -66,7 +71,7 @@ export class SceneDialogSpriteDialogBox1 {
                 }
                 chatbox.active = true;
                 chatmsg.active = true;
-                if (chatguy) chatguy.active = true;
+                if (chatguy) chatguy.active = !monologue;
                 cursor.active = false;
                 chatmsg.code.enableCurrent();
                 if (more) {
@@ -82,7 +87,7 @@ export class SceneDialogSpriteDialogBox1 {
                 return;
             }
 
-            let canShowAnima = !showing && tween && display && chatbox.custom.posY 
+            let canShowAnima = !monologue && !showing && tween && display && chatbox.custom.posY 
                                 && chatbox.custom.maxH && chatbox.custom.minH;
             if (canShowAnima) {
                 display.y = chatbox.custom.posY + (chatbox.custom.maxH - chatbox.custom.minH) / 2 ;
@@ -91,7 +96,7 @@ export class SceneDialogSpriteDialogBox1 {
 
             chatbox.active = true;
             chatmsg.active = chatmsg.code.history.length > 0 ? true : false;
-            if (chatguy) chatguy.active = chatmsg.active;
+            if (chatguy) chatguy.active = monologue ? false : chatmsg.active;
             cursor.active = false;
 
             if (canShowAnima) {
@@ -101,11 +106,11 @@ export class SceneDialogSpriteDialogBox1 {
                         if (chatmsg.code.updateToken !== token) return;
                         chatmsg.active = true;
                         chatmsg.code.updateText(speed, more, token);
-                        if (chatguy) chatguy.active = chatmsg.active;
+                        if (chatguy) chatguy.active = monologue ? false : chatmsg.active;
                 });
             } else {
                 chatmsg.active = true;
-                if (chatguy) chatguy.active = chatmsg.active;
+                if (chatguy) chatguy.active = monologue ? false : chatmsg.active;
                 plotspr.scene.timeout(150, () => chatmsg.code.updateText(speed, more, token));
             }
 
@@ -143,7 +148,7 @@ export class SceneDialogSpriteDialogBox1 {
         if (chatbox && chatmsg && cursor) {
 
             chatmsg.active = false;
-            if (chatguy) chatguy.active = chatmsg.active;
+            if (chatguy) chatguy.active = false;
             cursor.active = false;
 
             chatmsg.code.disableCurrent();
