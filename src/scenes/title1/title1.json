@@ -63,8 +63,11 @@
         "btn1-text",
         "btn2",
         "btn2-text",
+        "btn3",
+        "btn3-text",
         "show-main-title",
         "load-old-ones",
+        "open-settings",
         "start-new-game",
         "common-end"
     ]

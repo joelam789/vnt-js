@@ -6,7 +6,7 @@ export class GamePlot {
         let dialog = scene.sys("vnt").getDialog() ? scene.sys("vnt").getDialog().code : null;
         if (scene.sys("vnt").showBg(sprite, "bg1", undefined, "", false)) yield sprite.plot.wait("vnt-fx");
         if (true) {
-            let btns = ["btn1", "btn2", ];
+            let btns = ["btn1", "btn2", "btn3", ];
             for (let btn of btns) {
                 let btnSpr = scene.spr(btn);
                 let txtSpr = scene.spr(btn + "-text");

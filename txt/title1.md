@@ -22,17 +22,29 @@ rect = 865 360 180 60
 text = Load Games
 click = load-old-ones
 
+## button btn3
+tpl = vnt-my-box vnt-my-text
+rect = 865 450 180 60
+text = Settings
+click = open-settings
+
 ### plot show-main-title no-wait no-save
 
 # show-bg bg1
 
-# show-btn btn1 btn2
+# show-btn btn1 btn2 btn3
 
 # jump common-end
 
 ### plot load-old-ones
 
-# show-form-load
+# show-load-games
+
+# jump common-end
+
+### plot open-settings
+
+# show-settings
 
 # jump common-end
 

@@ -1,4 +1,3 @@
-﻿
 const version = "0.0.1";
 
 exports.parse = function (content, ctx) {
