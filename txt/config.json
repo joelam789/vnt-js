@@ -86,7 +86,7 @@
 			"jsons":  []
 		},
 
-		"scenes": ["vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings"],
+		"scenes": ["vnt-weather", "vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings"],
 		"systems": ["motion", "vnt"],
 		"sprites": []
 	}

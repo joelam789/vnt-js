@@ -74,6 +74,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	keyboard: any = null;
 	holdon: boolean = false;
 	movieSkipBlocked: boolean = false;
+	weatherState: { kind: string, count: number, speed: number, wind: number } = null;
+	snowFlakes: Array<{ spr: OGE2D.Sprite, baseX: number, phase: number, sway: number, spin: number, vy: number }> = [];
+	rainDrops: Array<{ spr: OGE2D.Sprite, vy: number }> = [];
 
 	init(game: OGE2D.Game): boolean {
 		//this.clearSavedRecords();
@@ -146,6 +149,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.applyDialogChrome();
 		}
 		this.fitCanvas(scene ? scene.game : null);
+		this.weatherState = null;
+		this.snowFlakes = [];
+		this.rainDrops = [];
+		this.hideWeather();
 	}
 
 	// Called by the engine when any sprite becomes active.
@@ -223,6 +230,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.updateFlash(scene, time);
 		this.updateBgmFade(scene, time);
 		this.updateAuto(scene, time);
+		this.updateWeather(scene, time);
 	}
 
 	private bindContextMenu(game: OGE2D.Game) {
@@ -880,6 +888,12 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			gvars: JSON.parse(JSON.stringify(this.scene.game.components["vars"])),
 			scene: this.scene ? this.scene.name : "",
 			plot: "",
+			weather: this.weatherState ? {
+				kind: this.weatherState.kind,
+				count: this.weatherState.count,
+				speed: this.weatherState.speed,
+				wind: this.weatherState.wind
+			} : null,
 			displays: []
 		};
 		for (let spr of this.scene.spriteList) {
@@ -940,6 +954,12 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.currentPlotKey = "";
 		this.plotLineIndex = -1;
 		this.currentLineRead = false;
+		this.weatherState = oldOne.weather && oldOne.weather.kind ? {
+			kind: oldOne.weather.kind,
+			count: oldOne.weather.count,
+			speed: oldOne.weather.speed,
+			wind: oldOne.weather.wind
+		} : null;
 		if (oldOne.scene && oldOne.scene != this.scene.name) {
 			this.stopBgm();
 			this.closeAllPlots();
@@ -1024,6 +1044,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (activePlot) {
 			this.scene.timeout(100, () => activePlot.active = true);
 		}
+		this.applyWeather();
 	}
 
 	getDialog() {
@@ -1299,6 +1320,185 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.setSpriteText("vnt-settings-autospeed-val1", this.getAutoSpeed().toFixed(1) + "x");
 		this.setSpriteText("vnt-settings-skipunread-val1", this.isSkipUnreadAllowed() ? "On" : "Off");
 		this.setSpriteText("vnt-settings-fullscreen-val1", this.isFullscreen() ? "On" : "Off");
+	}
+
+	setWeather(kind: string, count: number = null, speed: number = null, wind: number = null) {
+		let name = kind ? String(kind).trim().toLowerCase() : "";
+		if (!name || name === "off" || name === "none" || name === "stop") {
+			this.weatherState = null;
+			this.hideWeather();
+			return;
+		}
+		if (name !== "snow" && name !== "rain") return;
+		let pool = name === "rain" ? this.rainPool() : this.snowPool();
+		let poolSize = pool.length;
+		let defaultCount = poolSize > 0 ? poolSize : (name === "rain" ? 160 : 128);
+		let dropCount = count == null || isNaN(Number(count)) ? defaultCount : Math.round(Number(count));
+		if (dropCount <= 0) {
+			this.weatherState = null;
+			this.hideWeather();
+			return;
+		}
+		let fallSpeed = speed == null || isNaN(Number(speed)) ? (name === "rain" ? 560 : 80) : Number(speed);
+		let drift = wind == null || isNaN(Number(wind)) ? (name === "rain" ? 36 : 16) : Number(wind);
+		this.weatherState = {
+			kind: name,
+			count: Math.max(1, poolSize > 0 ? Math.min(poolSize, dropCount) : dropCount),
+			speed: Math.max(8, fallSpeed),
+			wind: drift
+		};
+		this.applyWeather();
+	}
+
+	private snowPool(): Array<OGE2D.Sprite> {
+		return this.weatherPool("vnt-snow1");
+	}
+
+	private rainPool(): Array<OGE2D.Sprite> {
+		return this.weatherPool("vnt-rain1");
+	}
+
+	private weatherPool(poolName: string): Array<OGE2D.Sprite> {
+		if (!this.scene || !this.scene.pools) return [];
+		let pool = this.scene.pools[poolName];
+		return pool && pool.length > 0 ? pool : [];
+	}
+
+	private hidePool(pool: Array<OGE2D.Sprite>) {
+		for (let spr of pool) {
+			if (spr && spr.active) spr.active = false;
+		}
+	}
+
+	private hideWeather() {
+		this.hidePool(this.snowPool());
+		this.hidePool(this.rainPool());
+		this.snowFlakes = [];
+		this.rainDrops = [];
+	}
+
+	private applyWeather() {
+		this.hideWeather();
+		if (!this.weatherState) return;
+		let width = this.scene.game && this.scene.game.width ? this.scene.game.width : 1280;
+		let height = this.scene.game && this.scene.game.height ? this.scene.game.height : 720;
+		if (this.weatherState.kind === "snow") {
+			let pool = this.snowPool();
+			if (pool.length <= 0) return;
+			let count = Math.min(this.weatherState.count, pool.length);
+			for (let i = 0; i < count; i++) {
+				let spr = pool[i];
+				if (!spr) continue;
+				this.spawnSnowFlake(spr, width, height, true);
+			}
+			return;
+		}
+		if (this.weatherState.kind !== "rain") return;
+		let pool = this.rainPool();
+		if (pool.length <= 0) return;
+		let count = Math.min(this.weatherState.count, pool.length);
+		for (let i = 0; i < count; i++) {
+			let spr = pool[i];
+			if (!spr) continue;
+			this.spawnRainDrop(spr, width, height, true);
+		}
+	}
+
+	private spawnSnowFlake(spr: OGE2D.Sprite, width: number, height: number, scatter: boolean) {
+		let display = spr.get ? spr.get("display") : null;
+		let obj = display ? display.object : null;
+		if (!obj) return;
+		let speed = this.weatherState ? this.weatherState.speed : 80;
+		let scale = 0.45 + Math.random() * 0.95;
+		let baseX = Math.random() * (width + 40) - 20;
+		obj.x = baseX;
+		obj.y = scatter ? (Math.random() * (height + 20) - 10) : (-8 - Math.random() * 40);
+		obj.scale.x = scale;
+		obj.scale.y = scale;
+		obj.alpha = 0.4 + Math.random() * 0.55;
+		obj.rotation = Math.random() * Math.PI * 2;
+		spr.active = true;
+		this.snowFlakes.push({
+			spr: spr,
+			baseX: baseX,
+			phase: Math.random() * Math.PI * 2,
+			sway: 6 + Math.random() * 16,
+			spin: 0.6 + Math.random() * 1.4,
+			vy: speed * (0.55 + Math.random() * 0.8) * (0.7 + scale * 0.4)
+		});
+	}
+
+	private spawnRainDrop(spr: OGE2D.Sprite, width: number, height: number, scatter: boolean) {
+		let display = spr.get ? spr.get("display") : null;
+		let obj = display ? display.object : null;
+		if (!obj) return;
+		let speed = this.weatherState ? this.weatherState.speed : 560;
+		let wind = this.weatherState ? this.weatherState.wind : 36;
+		let length = 0.75 + Math.random() * 0.9;
+		obj.x = Math.random() * (width + 80) - 40;
+		obj.y = scatter ? (Math.random() * (height + 30) - 16) : (-16 - Math.random() * 80);
+		obj.scale.x = 0.7 + Math.random() * 0.6;
+		obj.scale.y = length;
+		obj.alpha = 0.45 + Math.random() * 0.4;
+		let vy = speed * (0.75 + Math.random() * 0.5) * (0.85 + length * 0.2);
+		obj.rotation = -Math.atan2(wind, vy);
+		spr.active = true;
+		this.rainDrops.push({ spr: spr, vy: vy });
+	}
+
+	private updateWeather(scene: OGE2D.Scene, time: number) {
+		if (!this.weatherState) return;
+		if (!scene || scene !== this.scene || scene.paused) return;
+		if (this.weatherState.kind === "rain") {
+			this.updateRain(scene, time);
+			return;
+		}
+		if (this.weatherState.kind !== "snow") return;
+		if (!this.snowFlakes || this.snowFlakes.length <= 0) return;
+		let dt = Math.max(0, time) / 1000;
+		if (dt <= 0) return;
+		let width = scene.game && scene.game.width ? scene.game.width : 1280;
+		let height = scene.game && scene.game.height ? scene.game.height : 720;
+		let wind = this.weatherState.wind;
+		for (let flake of this.snowFlakes) {
+			let spr = flake.spr;
+			let display = spr && spr.get ? spr.get("display") : null;
+			let obj = display ? display.object : null;
+			if (!spr || !spr.active || !obj) continue;
+			flake.phase += flake.spin * dt;
+			flake.baseX += wind * dt;
+			obj.y += flake.vy * dt;
+			obj.x = flake.baseX + Math.sin(flake.phase) * flake.sway;
+			obj.rotation += flake.spin * 0.15 * dt;
+			if (obj.y > height + 12 || obj.x < -28 || obj.x > width + 28) {
+				flake.baseX = Math.random() * (width + 40) - 20;
+				flake.phase = Math.random() * Math.PI * 2;
+				obj.x = flake.baseX;
+				obj.y = -8 - Math.random() * 36;
+			}
+		}
+	}
+
+	private updateRain(scene: OGE2D.Scene, time: number) {
+		if (!this.rainDrops || this.rainDrops.length <= 0) return;
+		let dt = Math.max(0, time) / 1000;
+		if (dt <= 0) return;
+		let width = scene.game && scene.game.width ? scene.game.width : 1280;
+		let height = scene.game && scene.game.height ? scene.game.height : 720;
+		let wind = this.weatherState ? this.weatherState.wind : 0;
+		for (let drop of this.rainDrops) {
+			let spr = drop.spr;
+			let display = spr && spr.get ? spr.get("display") : null;
+			let obj = display ? display.object : null;
+			if (!spr || !spr.active || !obj) continue;
+			obj.x += wind * dt;
+			obj.y += drop.vy * dt;
+			obj.rotation = -Math.atan2(wind, drop.vy);
+			if (obj.y > height + 20 || obj.x < -48 || obj.x > width + 48) {
+				obj.x = Math.random() * (width + 80) - 40;
+				obj.y = -16 - Math.random() * 70;
+			}
+		}
 	}
 
 	showSettingsBox(visible: boolean = true) {

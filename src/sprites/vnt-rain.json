@@ -1,0 +1,36 @@
+{
+    "script": true,
+
+    "components":
+    {
+        "graphic":
+        {
+            "area":
+            {
+                "x": 0,
+                "y": 0,
+                "width": 5,
+                "height": 20
+            }
+        },
+
+        "display":
+        {
+            "x": 2,
+            "y": 10,
+            "width": 5,
+            "height": 20,
+			
+			"anchor":
+			{
+				"x": 0.5,
+				"y": 0.5
+			},
+			
+			"layer": "ui",
+			"visible": true
+        }
+    }
+
+    
+}

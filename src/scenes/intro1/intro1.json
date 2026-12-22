@@ -50,6 +50,7 @@
         "jsons": []
     },
     "scenes": [
+        "vnt-weather",
         "vnt-info",
         "vnt-dialog",
         "vnt-save",

@@ -136,6 +136,8 @@ c2
 
 # show-bg bg3
 
+# weather snow
+
 # play-bgm bgm1 fade 2000
 
 <!-- # transform scale miki2 0.7 0.6 fade 500 easeOut -->
