@@ -5,13 +5,14 @@
     {
         "graphic":
         {
-            "slice": [4, 4, 4, 4],
+            "image": "simple_ui_64",
+            "slice": [9, 9, 9, 9],
             "area":
             {
                 "x": 0,
                 "y": 0,
-                "width": 10,
-                "height": 10
+                "width": 64,
+                "height": 64
             }
         },
 

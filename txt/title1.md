@@ -10,15 +10,15 @@ text = New Start
 click = start-new-game
 -->
 
-## image-button btn1
-img = start-button.png
-pos = 950 320
-scale = 0.5 0.5
+## button btn1
+tpl = vnt-my-box vnt-my-text
+rect = 865 270 180 60
+text = Start New Game
 click = start-new-game
 
 ## button btn2
 tpl = vnt-my-box vnt-my-text
-rect = 865 420 180 60
+rect = 865 360 180 60
 text = Load Games
 click = load-old-ones
 

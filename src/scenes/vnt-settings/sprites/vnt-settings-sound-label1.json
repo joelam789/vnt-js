@@ -1,14 +1,12 @@
 {
     "active": true,
     "script": false,
-    "template": "vnt-text",
+    "template": "vnt-btn-text",
     "components": {
         "text": {
             "content": "Sound Volume",
             "style": {
-                "fontFamily": "Verdana",
-                "fontSize": 18,
-                "fill": "#ffffff"
+                "fontSize": 18
             }
         },
         "display": {

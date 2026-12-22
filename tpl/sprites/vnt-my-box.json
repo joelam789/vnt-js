@@ -5,8 +5,8 @@
     {
         "graphic":
         {
-            "image": "myui",
-            "slice": [16, 16, 16, 16],
+            "image": "simple_ui_64",
+            "slice": [9, 9, 9, 9],
             "area":
             {
                 "x": 0,

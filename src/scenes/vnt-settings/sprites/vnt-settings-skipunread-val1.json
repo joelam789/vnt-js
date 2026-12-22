@@ -1,15 +1,10 @@
 {
     "active": true,
     "script": false,
-    "template": "vnt-text",
+    "template": "vnt-btn-text",
     "components": {
         "text": {
-            "content": "Off",
-            "style": {
-                "fontFamily": "Verdana",
-                "fontSize": 16,
-                "fill": "#ffffff"
-            }
+            "content": "Off"
         },
         "display": {
             "parent": "vnt-settings-skipunread-toggle1",

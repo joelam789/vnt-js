@@ -1,7 +1,7 @@
 {
     "active": true,
     "script": false,
-	"template": "vnt-text",
+	"template": "vnt-btn-text",
 
     "components":
     {
@@ -10,9 +10,7 @@
             "content": "Save Game",
             "style":
             {
-                "fontFamily": "Verdana",
-                "fontSize": 32,
-                "fill": "#ffffff"
+                "fontSize": 32
             }
         },
 		

@@ -199,7 +199,8 @@ gulp.task("watch", function () {
 });
 
 gulp.task("watch-and-build-script", function () {
-    return gulp.watch(["./txt/**/*"], gulp.series(
+    return gulp.watch(["./txt/**/*", "./tpl/**/*"], gulp.series(
+        "copy-tpl",
         "gen-scripts",
         "copy-game-content", 
         "transpile-ts"

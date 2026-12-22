@@ -1,19 +1,13 @@
 {
     "active": true,
     "script": false,
-	"template": "vnt-text",
+	"template": "vnt-btn-text",
 
     "components":
     {
 		"text":
         {
-            "content": "No.3",
-            "style":
-            {
-                "fontFamily": "Verdana",
-                "fontSize": 16,
-                "fill": "#ffffff"
-            }
+            "content": "No.3"
         },
 		
         "display":

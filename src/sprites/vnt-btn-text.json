@@ -1,0 +1,36 @@
+{
+    "script": true,
+
+    "components":
+    {
+        "text":
+        {
+            "content": "?",
+            "style":
+            {
+                "fontFamily": "Verdana",
+                "fontSize": 16,
+                "fill": "#6B4423"
+            }
+        },
+
+        "display":
+        {
+            "layer": "txt"
+        },
+		
+		"mouse":
+		{
+			"enabled": true,
+			"shareable": true,
+			"actions": [""]
+		},
+
+		"event":
+        {
+            "onActivate": "onActivate"
+        }
+
+    }
+
+}

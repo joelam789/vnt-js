@@ -1,7 +1,7 @@
 {
     "active": true,
     "script": true,
-	"template": "vnt-text",
+	"template": "vnt-btn-text",
 
     "components":
     {
@@ -10,9 +10,7 @@
             "content": "X",
 			"style":
             {
-                "fontFamily": "Verdana",
-                "fontSize": 24,
-                "fill": "#ffffff"
+                "fontSize": 24
             }
         },
 
