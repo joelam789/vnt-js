@@ -206,17 +206,16 @@ export class VntTransition implements OGE2D.Updater {
         });
     }
 
-    private playFade(sceneName: string, onReady: ((nextScene: OGE2D.Scene)=>void) | undefined, halfMs: number) {
-        let tweenOut: any = this._game.scene.systems["tween"];
-        if (!tweenOut) {
-            this._target = "";
-            return;
-        }
-        this._dark.alpha = 0.0;
-        this.bringToFront(this._dark);
-        tweenOut.get(this._dark).to({alpha: 1.0}, halfMs).call(() => {
-            if (this._dark.parent) this._stage.removeChild(this._dark);
+    private playFade(sceneName: string, onReady: ((nextScene: OGE2D.Scene)=>void) | undefined, fadeMs: number, mode: string = "both") {
+        let fadeInOnly = mode === "in";
+        let fadeOutOnly = mode === "out";
+        let startSwitch = () => {
+            if (!fadeOutOnly && this._dark.parent) this._stage.removeChild(this._dark);
             this.switchScene(sceneName, onReady, () => {
+                if (fadeOutOnly) {
+                    this.finishTransition();
+                    return;
+                }
                 let tweenIn: any = this._game.scene.systems["tween"];
                 if (!tweenIn) {
                     this.finishTransition();
@@ -224,16 +223,32 @@ export class VntTransition implements OGE2D.Updater {
                 }
                 this._dark.alpha = 1.0;
                 this.bringToFront(this._dark);
-                tweenIn.get(this._dark).to({alpha: 0.0}, halfMs).call(() => {
+                tweenIn.get(this._dark).to({alpha: 0.0}, fadeMs).call(() => {
                     this.finishTransition();
                 });
             });
+        };
+
+        if (fadeInOnly) {
+            startSwitch();
+            return;
+        }
+
+        let tweenOut: any = this._game.scene.systems["tween"];
+        if (!tweenOut) {
+            this._target = "";
+            return;
+        }
+        this._dark.alpha = 0.0;
+        this.bringToFront(this._dark);
+        tweenOut.get(this._dark).to({alpha: 1.0}, fadeMs).call(() => {
+            startSwitch();
         });
     }
 
     private playShotTransition(sceneName: string, onReady: ((nextScene: OGE2D.Scene)=>void) | undefined, duration: number, transition: string, direction: string) {
         if (!this.captureShot()) {
-            this.playFade(sceneName, onReady, Math.max(1, Math.round(duration / 2)));
+            this.playFade(sceneName, onReady, Math.max(1, Math.round(duration / 2)), "both");
             return;
         }
         this.switchScene(sceneName, onReady, () => {
@@ -304,6 +319,12 @@ export class VntTransition implements OGE2D.Updater {
         if (kind === "crossfade" || kind === "slide" || kind === "wipe") {
             let duration = time && time > 0 ? time : 1000;
             this.playShotTransition(sceneName, onReady, duration, kind, dir || "left");
+            return;
+        }
+
+        if (kind === "fade-in" || kind === "fade-out") {
+            let fadeMs = time && time > 0 ? time : 1000;
+            this.playFade(sceneName, onReady, fadeMs, kind === "fade-in" ? "in" : "out");
             return;
         }
 

@@ -79,6 +79,7 @@
 
 		"preload": 
 		{
+			"movies": [],
 			"musics": [],
 			"sounds": [],
 			"images": [],

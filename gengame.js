@@ -53,8 +53,12 @@ function processScriptSection(lines, context = null) {
         if (len >= 2 && line.charAt(0) == '#' && line.charAt(1) == '#') {
             return processCommandSection(lines, context);
         } else if (len >= 1 && line.charAt(0) == '#') {
-            // just process first line and ignore others
-            return processCommandLine(line, context);
+            for (let cmdLine of lines) {
+                if (cmdLine.length >= 1 && cmdLine.charAt(0) == '#' && cmdLine.charAt(1) != '#') {
+                    processCommandLine(cmdLine, context);
+                }
+            }
+            return context;
         } else {
             return processTextSection(lines, context);
         }
@@ -176,6 +180,7 @@ exports.generate = function () {
         context.characters = null;
         context.images = null;
         context.macros = null;
+        context.movies = null;
         context.musics = null;
         context.sounds = null;
         context.variables = null;
@@ -246,6 +251,11 @@ exports.generate = function () {
             } else if (line.length > 0) {
                 section.push(line);
             }
+        }
+
+        if (section.length > 0) {
+            processScriptSection(section, context);
+            section = [];
         }
 
         if (context.bg) {

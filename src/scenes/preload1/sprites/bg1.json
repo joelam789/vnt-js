@@ -4,7 +4,7 @@
     "template": "vnt-bg",
     "components": {
         "graphic": {
-            "image": "pp1.jpg"
+            "image": "loading_bg.jpg"
         },
         "display": {
             "x": 640,

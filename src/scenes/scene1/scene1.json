@@ -40,6 +40,7 @@
     },
     "script": false,
     "preload": {
+        "movies": [],
         "musics": [
             "easy-lemon.mp3",
             "Running_to_the_Gate.mp3"

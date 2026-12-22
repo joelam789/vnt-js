@@ -1,5 +1,5 @@
 {
-    "active": false,
+    "active": true,
     "script": true,
     "template": "vnt-img",
     "components": {
@@ -13,6 +13,9 @@
                 "x": 0.5,
                 "y": 0.5
             }
+        },
+        "vnt": {
+            "imageButton": true
         },
         "mouse": {
             "enabled": true,

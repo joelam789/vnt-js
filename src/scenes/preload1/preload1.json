@@ -38,10 +38,11 @@
     },
     "script": false,
     "preload": {
+        "movies": [],
         "musics": [],
         "sounds": [],
         "images": [
-            "pp1.jpg"
+            "loading_bg.jpg"
         ],
         "jsons": []
     },
@@ -59,8 +60,10 @@
     ],
     "sprites": [
         "bg1",
+        "btn1",
         "first-preload",
         "finish-preloading",
+        "start-game",
         "common-end"
     ]
 }

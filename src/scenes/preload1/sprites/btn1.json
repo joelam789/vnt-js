@@ -1,0 +1,31 @@
+{
+    "active": true,
+    "script": true,
+    "template": "vnt-img",
+    "components": {
+        "graphic": {
+            "image": "start-button.png"
+        },
+        "display": {
+            "x": 650,
+            "y": 350,
+            "scale": {
+                "x": 0.5,
+                "y": 0.5
+            }
+        },
+        "vnt": {
+            "imageButton": true
+        },
+        "mouse": {
+            "enabled": true,
+            "shareable": false,
+            "actions": [
+                "pointerup"
+            ]
+        },
+        "event": {
+            "onPointerup": "onPointerup"
+        }
+    }
+}

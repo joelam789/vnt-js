@@ -38,6 +38,7 @@
     },
     "script": false,
     "preload": {
+        "movies": [],
         "musics": [],
         "sounds": [
             "knocking.mp3"

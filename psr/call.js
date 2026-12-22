@@ -22,6 +22,10 @@ exports.parse = function (content, ctx) {
             duration = Math.max(0, Math.round(Number(token)));
         } else if (lower === "no-effect" || lower === "cut" || lower === "none") {
             transition = "cut";
+        } else if (lower === "fade-in" || lower === "fadein" || lower === "fade-out" || lower === "fadeout") {
+            transition = lower === "fade-in" || lower === "fadein" ? "fade-in" : "fade-out";
+        } else if ((lower === "in" || lower === "out") && transition === "fade") {
+            transition = lower === "in" ? "fade-in" : "fade-out";
         } else if (lower === "fade" || lower === "crossfade" || lower === "dissolve" || lower === "slide" || lower === "wipe") {
             transition = lower === "dissolve" ? "crossfade" : lower;
         } else if (lower === "iris" || lower === "circle") {

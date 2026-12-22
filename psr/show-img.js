@@ -31,16 +31,25 @@ exports.parse = function (content, ctx) {
         return ctx;
     }
 
-    let x = parts.length > 3 && isNum(parts[3].trim()) ? Number(parts[3].trim()) : 0;
-    let y = parts.length > 4 && isNum(parts[4].trim()) ? Number(parts[4].trim()) : 0;
-    let p3 = parts.length > 5 ? parts[5].trim() : "";
-    let p4 = parts.length > 6 ? parts[6].trim() : "";
-    let p5 = parts.length > 7 ? parts[7].trim() : "";
-    let p6 = parts.length > 8 ? parts[8].trim() : "";
+    let idx = 3;
+    let x = null;
+    let y = null;
+    if (parts.length > idx && isNum(parts[idx].trim())) {
+        x = Number(parts[idx].trim());
+        idx++;
+        if (parts.length > idx && isNum(parts[idx].trim())) {
+            y = Number(parts[idx].trim());
+            idx++;
+        }
+    }
+    let p3 = parts.length > idx ? parts[idx].trim() : "";
+    let p4 = parts.length > idx + 1 ? parts[idx + 1].trim() : "";
+    let p5 = parts.length > idx + 2 ? parts[idx + 2].trim() : "";
+    let p6 = parts.length > idx + 3 ? parts[idx + 3].trim() : "";
 
     let effect = "";
     let duration = 0;
-    let startX = x;
+    let startX = x == null ? 0 : x;
     let ease = "";
 
     if (p3 === "from-left-right") {

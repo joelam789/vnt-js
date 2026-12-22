@@ -8,7 +8,7 @@ const version = "0.0.1";
 function genJson(ctx, spr, img, pos, scale, click = "") {
     if (spr && img && ctx.subpath && ctx.setting) {
         let jsonobj = {
-            active: false,
+            active: true, // image-button is shown by default
             script: click ? true : false,
             template: "vnt-img",
             components:
@@ -28,18 +28,22 @@ function genJson(ctx, spr, img, pos, scale, click = "") {
                     }
 
                 },
-                mouse:
+                vnt:
                 {
-                    enabled: true,
-                    shareable: false,
-                    actions: click ? ["pointerup"] : [""]
-                },
-                event:
-                {
-                    onPointerup: click ? "onPointerup" : ""
+                    imageButton: true
                 }
             }
         };
+        if (click) {
+            jsonobj.components.mouse = {
+                enabled: true,
+                shareable: false,
+                actions: ["pointerup"]
+            };
+            jsonobj.components.event = {
+                onPointerup: "onPointerup"
+            };
+        }
         let jsonstr = JSON.stringify(jsonobj, null, 4);
         let jsonfile = ctx.subpath + "/" + spr + ".json";
         fs.writeFileSync(jsonfile, jsonstr, 'utf8');
@@ -63,6 +67,9 @@ function genScript(ctx, spr, click) {
                                 });
         let jsfile = ctx.subpath + "/" + spr + ".ts";
         fs.writeFileSync(jsfile, jscode, 'utf8');
+    } else if (ctx.subpath && spr) {
+        let jsfile = ctx.subpath + "/" + spr + ".ts";
+        if (fs.existsSync(jsfile)) fs.unlinkSync(jsfile);
     }
     return ctx;
 }

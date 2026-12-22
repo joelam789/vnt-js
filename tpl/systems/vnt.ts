@@ -47,6 +47,22 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	activeSounds: Array<string> = [];
 	activeSoundScales: any = {};
 	waitTimer: { sprite: any, remaining: number } = null;
+	movieToken: number = 0;
+	movieState: {
+		token: number,
+		alias: string,
+		name: string,
+		file: string,
+		clip: any,
+		sprite: any,
+		texture: any,
+		scaleX: number,
+		scaleY: number,
+		wasActive: boolean,
+		plotspr: any,
+		waiting: boolean,
+		paused: boolean
+	} = null;
 	shakeState: { sprite: any, target: any, origX: number, origY: number, intensity: number, duration: number, elapsed: number, dir: string, waiting: boolean } = null;
 	flashOverlay: any = null;
 	flashState: { sprite: any, stage: any, duration: number, elapsed: number, fadeIn: number, maxAlpha: number, waiting: boolean } = null;
@@ -57,6 +73,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	gamepad: any = null;
 	keyboard: any = null;
 	holdon: boolean = false;
+	movieSkipBlocked: boolean = false;
 
 	init(game: OGE2D.Game): boolean {
 		//this.clearSavedRecords();
@@ -66,6 +83,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.settingsStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-settings";
 		this.loadSettings();
 		this.bindContextMenu(game);
+		this.bindMovieUnlockGesture();
 		this.fitCanvas(game);
 		console.log("vnt system is loaded successfully");
 		return true;
@@ -73,6 +91,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	activate(scene: OGE2D.Scene) {
 		this.stopSound();
+		this.stopMovie(undefined, false);
 		this.cancelShake();
 		this.cancelFlash();
 		this.flushBgmFades();
@@ -199,6 +218,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.updateUiHide(scene);
 		this.updateSkip(scene, time);
 		this.updateWait(scene, time);
+		this.updateMovie(scene);
 		this.updateShake(scene, time);
 		this.updateFlash(scene, time);
 		this.updateBgmFade(scene, time);
@@ -731,6 +751,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	onSceneMapClick(scene, event) {
         //let pos = event.data.getLocalPosition(scene.components["display"].object);
         //console.log("scene onPointerdown: " + scene.name + " - x=" + pos.x + " , y=" + pos.y);
+		let unlockGesture = this.movieSkipBlocked;
+		this.movieSkipBlocked = false;
 		if (this.settingsbox && this.settingsbox.active) return;
 		if (this.uiHidden) {
 			this.setUiHidden(false);
@@ -739,6 +761,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.isSkipping() || this.isAuto()) {
 			this.stopSkip();
 			this.stopAuto();
+			return;
+		}
+		if (this.movieState && this.movieState.waiting) {
+			if (unlockGesture || this.movieNeedsGesture()) return;
+			this.finishMovie(true);
 			return;
 		}
         if (this.dialog && this.dialog.active) {
@@ -906,6 +933,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.cancelFlash();
 		this.flushBgmFades();
 		this.stopSound();
+		this.stopMovie(undefined, false);
 		this.stopSkip();
 		this.stopAuto();
 		this.pendingPlot = false;
@@ -1661,21 +1689,39 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		return true;
 	}
 
+	private isImageButton(spr: any): boolean {
+		if (!spr || spr.template !== "vnt-img") return false;
+		let vnt = spr.get ? spr.get("vnt") : null;
+		if (vnt && vnt.imageButton) return true;
+		let mouse = spr.get ? spr.get("mouse") : null;
+		return !!(mouse && mouse.enabled);
+	}
+
+	private resolveShowImgCoord(value: any, fallback: number): number {
+		if (typeof value === "number" && !isNaN(value)) return value;
+		return fallback;
+	}
+
 	showImg(plotspr: any, target: string, x: number, y: number, effect: string = "", duration: number = 0, startX: number = 0, easeName?: string): boolean {
 		if (!this.scene || !target) return false;
 		let newImg = this.scene.spr(target);
 		if (!newImg) return false;
-		let obj = newImg.get("display").object;
+		let display = newImg.get("display");
+		if (!display || !display.object) return false;
+		let obj = display.object;
 		let tween: any = this.scene.sys("tween");
 		let skip = this.canSkipWait(plotspr);
 		let ms = Math.max(0, duration || 0);
+		let keepPos = this.isImageButton(newImg);
+		let posX = this.resolveShowImgCoord(x, keepPos ? obj.x : 0);
+		let posY = this.resolveShowImgCoord(y, keepPos ? obj.y : 0);
 		newImg.active = true;
 
 		if (ms <= 0 || !tween || skip || !effect) {
 			tween && tween.get(obj);
 			obj.alpha = 1.0;
-			obj.x = x;
-			obj.y = y;
+			obj.x = posX;
+			obj.y = posY;
 			return false;
 		}
 
@@ -1683,20 +1729,20 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (effect === "from-left-right") {
 			obj.alpha = 0.0;
 			obj.x = startX;
-			obj.y = y;
-			tween.get(obj).to({ x: x, alpha: 1.0 }, ms, ease).call(() => this.signalFx(plotspr));
+			obj.y = posY;
+			tween.get(obj).to({ x: posX, alpha: 1.0 }, ms, ease).call(() => this.signalFx(plotspr));
 			return true;
 		} else if (effect === "fade") {
 			obj.alpha = 0.0;
-			obj.x = x;
-			obj.y = y;
+			obj.x = posX;
+			obj.y = posY;
 			tween.get(obj).to({ alpha: 1.0 }, ms, ease).call(() => this.signalFx(plotspr));
 			return true;
 		}
 
 		obj.alpha = 1.0;
-		obj.x = x;
-		obj.y = y;
+		obj.x = posX;
+		obj.y = posY;
 		return false;
 	}
 
@@ -2124,7 +2170,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			}
 		} else {
 			let spr = this.scene.spr(target);
-			if (spr && spr.active) targets.push(spr);
+			if (spr && spr.active && spr.get && spr.get("display")) targets.push(spr);
 		}
 		if (targets.length <= 0) return false;
 
@@ -2542,6 +2588,196 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	private bindMovieUnlockGesture() {
+		let win: any = window as any;
+		if (win.__vntMovieUnlockBound) return;
+		win.__vntMovieUnlockBound = true;
+		let mark = () => {
+			let activeScene = this.scene;
+			let game = activeScene ? activeScene.game : null;
+			let scene = game ? game.scene : activeScene;
+			let vntSys: any = scene ? scene.sys("vnt") : this;
+			if (vntSys && vntSys.movieNeedsGesture && vntSys.movieNeedsGesture()) vntSys.movieSkipBlocked = true;
+		};
+		window.addEventListener("pointerdown", mark, true);
+		window.addEventListener("touchstart", mark, true);
+		window.addEventListener("keydown", (event) => {
+			if (event.key === " " || event.key === "Enter") mark();
+		}, true);
+	}
+
+	private movieNeedsGesture(): boolean {
+		let clip = this.movieState ? this.movieState.clip : null;
+		if (!clip) return false;
+		if (clip.isWaitingForGesture && clip.isWaitingForGesture()) return true;
+		let video = clip.video;
+		return !!(video && video.paused && clip.isPlaying && clip.isPlaying());
+	}
+
+	private movieNameFromFile(file: string): string {
+		if (!file) return "";
+		let startPos = file.lastIndexOf("/"), endPos = file.lastIndexOf(".");
+		if (endPos > startPos && endPos > 0) {
+			if (startPos < 0) startPos = -1;
+			return file.substring(startPos + 1, endPos);
+		}
+		return file;
+	}
+
+	private movieUrl(file: string): string {
+		if (!file) return "";
+		if (file.startsWith("http://") || file.startsWith("https://")) return file;
+		let path = file.replace(/\\/g, "/");
+		if (path.indexOf("/") >= 0) return path;
+		return "movie/" + (path.indexOf(".") >= 0 ? path : path + ".mp4");
+	}
+
+	private resolveMovieCarrier(carrierName: string): any {
+		if (!this.scene) return null;
+		let name = carrierName || this.getBackgroundImageName();
+		if (!name) return null;
+		let spr = this.scene.spr(name);
+		if (!spr || !spr.get("display") || !spr.get("display").object) return null;
+		let obj = spr.get("display").object;
+		if (!obj.texture) return null;
+		return spr;
+	}
+
+	private restoreMovieCarrier(state: any) {
+		if (!state || !state.sprite) return;
+		let spr = state.sprite;
+		let obj = spr.get && spr.get("display") ? spr.get("display").object : null;
+		if (obj) {
+			if (state.texture) obj.texture = state.texture;
+			if (obj.scale) {
+				obj.scale.x = state.scaleX;
+				obj.scale.y = state.scaleY;
+			}
+		}
+		if (state.wasActive === false) spr.active = false;
+	}
+
+	private finishMovie(signalWait: boolean) {
+		let state = this.movieState;
+		if (!state) return;
+		this.movieState = null;
+		if (state.clip && state.clip.stop) state.clip.stop();
+		this.restoreMovieCarrier(state);
+		if (signalWait && state.waiting && state.plotspr && state.plotspr.active && state.plotspr.plot) {
+			state.plotspr.plot.signal("vnt-movie");
+		}
+	}
+
+	private bindMovie(state: any, clip: any) {
+		if (!state || !clip || !clip.texture || !state.sprite) return false;
+		let obj = state.sprite.get("display") ? state.sprite.get("display").object : null;
+		if (!obj) return false;
+		let width = obj.width;
+		let height = obj.height;
+		state.texture = obj.texture;
+		state.scaleX = obj.scale ? obj.scale.x : 1;
+		state.scaleY = obj.scale ? obj.scale.y : 1;
+		state.wasActive = !!state.sprite.active;
+		state.sprite.active = true;
+		state.clip = clip;
+		obj.texture = clip.texture;
+		if (width > 0 && height > 0) {
+			obj.width = width;
+			obj.height = height;
+		}
+		clip.volume = this.getSoundVolume();
+		clip.play(() => {
+			if (this.movieState && this.movieState.token === state.token) this.finishMovie(true);
+		});
+		return true;
+	}
+
+	playMovie(plotspr: any, alias: string, file: string, carrierName: string = "", shouldWait: boolean = true): boolean {
+		if (!this.scene || !alias || !file) return false;
+		if (shouldWait && this.canSkipWait(plotspr)) return false;
+		let lib = this.scene.game ? this.scene.game.lib("movie") : null;
+		if (!lib) return false;
+		let carrier = this.resolveMovieCarrier(carrierName);
+		if (!carrier) {
+			console.log("play-movie needs a background or image sprite as the texture carrier");
+			return false;
+		}
+		if (this.movieState) this.finishMovie(true);
+
+		let name = this.movieNameFromFile(file);
+		let token = ++this.movieToken;
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		this.movieState = {
+			token: token,
+			alias: alias,
+			name: name,
+			file: file,
+			clip: null,
+			sprite: carrier,
+			texture: null,
+			scaleX: 1,
+			scaleY: 1,
+			wasActive: !!carrier.active,
+			plotspr: plotspr,
+			waiting: waiting,
+			paused: false
+		};
+
+		let start = (clip: any) => {
+			if (!this.movieState || this.movieState.token !== token) return;
+			if (!clip || !this.bindMovie(this.movieState, clip)) {
+				console.log("play-movie failed to start: " + alias);
+				this.finishMovie(true);
+			}
+		};
+
+		let clip = lib.movies ? lib.movies[name] : null;
+		if (clip && clip.texture) start(clip);
+		else lib.loadMovie(this.movieUrl(file), (loaded: any) => start(loaded));
+		return waiting;
+	}
+
+	stopMovie(movieName?: string, signalWait: boolean = true) {
+		if (!this.movieState) return;
+		if (movieName && movieName !== this.movieState.alias && movieName !== this.movieState.name) return;
+		this.finishMovie(signalWait);
+	}
+
+	private updateMovie(scene: OGE2D.Scene) {
+		let state = this.movieState;
+		if (!state) return;
+		if (!scene || state.sprite && state.sprite.scene && state.sprite.scene !== scene) {
+			this.finishMovie(false);
+			return;
+		}
+		if (state.waiting && state.plotspr && this.canSkipWait(state.plotspr)) {
+			this.finishMovie(true);
+			return;
+		}
+		if (!state.waiting && this.isSkipping()) {
+			this.finishMovie(false);
+			return;
+		}
+		let clip = state.clip;
+		if (!clip) return;
+		clip.volume = this.getSoundVolume();
+		let blocked = !scene || scene.paused
+			|| (this.savebox && this.savebox.active)
+			|| (this.histbox && this.histbox.active)
+			|| (this.settingsbox && this.settingsbox.active);
+		if (blocked) {
+			if (!state.paused && clip.pause) {
+				clip.pause();
+				state.paused = true;
+			}
+			return;
+		}
+		if (state.paused && clip.resume) {
+			clip.resume();
+			state.paused = false;
+		}
+	}
+
 	playBgm(bgmName: string, fadeMs: number = 0) {
 		if (!this.scene || !this.vnt || !bgmName) return;
 		let audio = this.scene.game ? this.scene.game.lib("audio") : null;
@@ -2783,6 +3019,12 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				this.stopAuto();
 				this.holdon = true;
 				scene.timeout(200, () => this.holdon = false);
+			} else if (this.movieState && this.movieState.waiting) {
+				let unlockGesture = this.movieSkipBlocked;
+				this.movieSkipBlocked = false;
+				if (!unlockGesture && !this.movieNeedsGesture()) this.finishMovie(true);
+				this.holdon = true;
+				scene.timeout(500, () => this.holdon = false);
 			} else if (talking) {
 				this.dialog.code.next();
 				this.holdon = true;
