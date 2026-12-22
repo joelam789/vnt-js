@@ -902,7 +902,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				if (spr.active) newOne.plot = spr.name;
 				continue;
 			} else if (spr.template == "vnt-bg" || spr.template == "vnt-img") {
-				let pixiSpr = spr.get("display").object;
+				let pixiSpr = spr.get("display") ? spr.get("display").object : null;
+				if (!pixiSpr) continue;
 				//console.log(spr.name, spr.active);
 				let display = {
 					spr: spr.name,
@@ -918,14 +919,19 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 						y: pixiSpr.scale.y
 					},
 					anchor: {
-						x: pixiSpr.anchor.x,
-						y: pixiSpr.anchor.y
+						x: pixiSpr.anchor ? pixiSpr.anchor.x : 0,
+						y: pixiSpr.anchor ? pixiSpr.anchor.y : 0
 					},
 					tint: this.getBaseTint(pixiSpr),
 					bright: this.getBright(pixiSpr),
 					blur: this.getBlur(pixiSpr)
 				};
 				newOne.displays.push(display);
+				continue;
+			} else if (spr.template == "vnt-spine") {
+				let pixiSpr = spr.get("display") ? spr.get("display").object : null;
+				if (!pixiSpr) continue;
+				newOne.displays.push(this.captureSpineDisplay(spr, pixiSpr));
 				continue;
 			}
 			
@@ -980,18 +986,24 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!oldOne.displays || oldOne.displays.length <= 0) return;
 		for (let display of oldOne.displays) {
 			let spr = this.scene.spr(display.spr);
-			let pixiSpr = spr ? spr.get("display").object : null;
-			if (pixiSpr) {
+			let pixiSpr = spr && spr.get("display") ? spr.get("display").object : null;
+			if (pixiSpr && spr && (spr.template == "vnt-spine" || display.kind == "spine")) {
+				this.restoreSpineDisplay(pixiSpr, display);
+			} else if (pixiSpr) {
 				pixiSpr.x = display.x;
 				pixiSpr.y = display.y;
 				pixiSpr.angle = display.angle;
 				pixiSpr.alpha = display.alpha;
 				pixiSpr.zIndex = display.zIndex;
 				pixiSpr.visible = display.visible;
-				pixiSpr.scale.x = display.scale.x;
-				pixiSpr.scale.y = display.scale.y;
-				pixiSpr.anchor.x = display.anchor.x;
-				pixiSpr.anchor.y = display.anchor.y;
+				if (display.scale && pixiSpr.scale) {
+					pixiSpr.scale.x = display.scale.x;
+					pixiSpr.scale.y = display.scale.y;
+				}
+				if (display.anchor && pixiSpr.anchor) {
+					pixiSpr.anchor.x = display.anchor.x;
+					pixiSpr.anchor.y = display.anchor.y;
+				}
 				this.setBaseTint(pixiSpr, typeof display.tint === "number" ? display.tint : 0xffffff);
 				this.setBright(pixiSpr, typeof display.bright === "number" ? display.bright : 1);
 				this.setBlur(pixiSpr, typeof display.blur === "number" ? display.blur : 0);
@@ -1900,6 +1912,203 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	private resolveShowImgCoord(value: any, fallback: number): number {
 		if (typeof value === "number" && !isNaN(value)) return value;
 		return fallback;
+	}
+
+	private getSpineTrack(obj: any): any {
+		return obj && obj.state && obj.state.tracks ? obj.state.tracks[0] : null;
+	}
+
+	private getSpineAnimation(obj: any): string {
+		let track = this.getSpineTrack(obj);
+		return track && track.animation && track.animation.name ? track.animation.name : "";
+	}
+
+	private setSpineAnimation(obj: any, animation: string) {
+		this.applySpineAnimation(obj, animation, true);
+	}
+
+	private applySpineAnimation(obj: any, animation: string, loop: boolean, trackTime?: number) {
+		if (!obj || !animation || !obj.state || typeof obj.state.setAnimation !== "function") return;
+		let data = obj.skeleton && obj.skeleton.data ? obj.skeleton.data : null;
+		if (data && typeof data.findAnimation === "function" && !data.findAnimation(animation)) return;
+		let track = this.getSpineTrack(obj);
+		let current = track && track.animation && track.animation.name ? track.animation.name : "";
+		let currentLoop = track ? !!track.loop : true;
+		if (current !== animation || currentLoop !== !!loop) {
+			obj.state.setAnimation(0, animation, !!loop);
+			track = this.getSpineTrack(obj);
+		}
+		if (track && typeof trackTime === "number" && !isNaN(trackTime)) track.trackTime = Math.max(0, trackTime);
+		if (typeof obj.update === "function") obj.update(0);
+	}
+
+	// Spine is a Container: it has pivot and scale, but no Sprite anchor.
+	private captureSpineDisplay(spr: any, obj: any): any {
+		let track = this.getSpineTrack(obj);
+		let skeleton = obj && obj.skeleton ? obj.skeleton : null;
+		return {
+			spr: spr.name,
+			kind: "spine",
+			active: spr.active,
+			x: obj.x,
+			y: obj.y,
+			angle: obj.angle,
+			alpha: obj.alpha,
+			zIndex: obj.zIndex,
+			visible: obj.visible,
+			scale: {
+				x: obj.scale ? obj.scale.x : 1,
+				y: obj.scale ? obj.scale.y : 1
+			},
+			pivot: {
+				x: obj.pivot ? obj.pivot.x : 0,
+				y: obj.pivot ? obj.pivot.y : 0
+			},
+			tint: this.getBaseTint(obj),
+			bright: this.getBright(obj),
+			blur: this.getBlur(obj),
+			animation: track && track.animation && track.animation.name ? track.animation.name : "",
+			loop: track ? !!track.loop : true,
+			trackTime: track && typeof track.trackTime === "number" ? track.trackTime : 0,
+			timeScale: obj.state && typeof obj.state.timeScale === "number" ? obj.state.timeScale : 1,
+			skeletonScale: {
+				x: skeleton && typeof skeleton.scaleX === "number" ? skeleton.scaleX : 1,
+				y: skeleton && typeof skeleton.scaleY === "number" ? skeleton.scaleY : -1,
+				// spine-pixi getter multiplies by yDir, but the setter writes the raw value.
+				rawY: skeleton && typeof skeleton._scaleY === "number" ? skeleton._scaleY : 1
+			},
+			skin: skeleton && skeleton.skin && skeleton.skin.name ? skeleton.skin.name : ""
+		};
+	}
+
+	private restoreSpineDisplay(obj: any, display: any) {
+		if (!obj || !display) return;
+		if (typeof display.x === "number") obj.x = display.x;
+		if (typeof display.y === "number") obj.y = display.y;
+		if (typeof display.angle === "number") obj.angle = display.angle;
+		if (typeof display.alpha === "number") obj.alpha = display.alpha;
+		if (typeof display.zIndex === "number") obj.zIndex = display.zIndex;
+		if (typeof display.visible === "boolean") obj.visible = display.visible;
+		if (display.scale && obj.scale) {
+			if (typeof display.scale.x === "number") obj.scale.x = display.scale.x;
+			if (typeof display.scale.y === "number") obj.scale.y = display.scale.y;
+		}
+		if (display.pivot && obj.pivot) {
+			if (typeof display.pivot.x === "number") obj.pivot.x = display.pivot.x;
+			if (typeof display.pivot.y === "number") obj.pivot.y = display.pivot.y;
+		}
+		this.setBaseTint(obj, typeof display.tint === "number" ? display.tint : 0xffffff);
+		this.setBright(obj, typeof display.bright === "number" ? display.bright : 1);
+		this.setBlur(obj, typeof display.blur === "number" ? display.blur : 0);
+		let skeleton = obj.skeleton;
+		if (skeleton && display.skeletonScale) {
+			if (typeof display.skeletonScale.x === "number") skeleton.scaleX = display.skeletonScale.x;
+			if (typeof skeleton._scaleY === "number") {
+				if (typeof display.skeletonScale.rawY === "number") skeleton._scaleY = display.skeletonScale.rawY;
+				else if (typeof display.skeletonScale.y === "number") {
+					let yDir = skeleton._scaleY !== 0 && typeof skeleton.scaleY === "number" ? skeleton.scaleY / skeleton._scaleY : -1;
+					if (!yDir) yDir = -1;
+					skeleton._scaleY = display.skeletonScale.y / yDir;
+				}
+			} else if (typeof display.skeletonScale.y === "number") {
+				skeleton.scaleY = display.skeletonScale.y;
+			}
+		}
+		if (skeleton && display.skin && typeof skeleton.setSkinByName === "function") {
+			let currentSkin = skeleton.skin && skeleton.skin.name ? skeleton.skin.name : "";
+			if (currentSkin !== display.skin) {
+				skeleton.setSkinByName(display.skin);
+				if (typeof skeleton.setupPoseSlots === "function") skeleton.setupPoseSlots();
+			}
+		}
+		if (obj.state && typeof display.timeScale === "number") obj.state.timeScale = display.timeScale;
+		if (display.animation) this.applySpineAnimation(obj, display.animation, display.loop !== false, display.trackTime);
+	}
+
+	showSpine(plotspr: any, target: string, x: number, y: number, effect: string = "", duration: number = 0, startX: number = 0, easeName?: string, animation: string = ""): boolean {
+		if (!this.scene || !target) return false;
+		let spineSpr = this.scene.spr(target);
+		if (!spineSpr || spineSpr.template !== "vnt-spine") return false;
+		let display = spineSpr.get("display");
+		if (!display || !display.object) return false;
+		let obj = display.object;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+		let posX = this.resolveShowImgCoord(x, obj.x);
+		let posY = this.resolveShowImgCoord(y, obj.y);
+		if (animation) this.setSpineAnimation(obj, animation);
+		spineSpr.active = true;
+
+		if (ms <= 0 || !tween || skip || !effect) {
+			tween && tween.get(obj);
+			obj.alpha = 1.0;
+			obj.x = posX;
+			obj.y = posY;
+			return false;
+		}
+
+		let ease = this.resolveEase(easeName);
+		if (effect === "from-left-right") {
+			obj.alpha = 0.0;
+			obj.x = startX;
+			obj.y = posY;
+			tween.get(obj).to({ x: posX, alpha: 1.0 }, ms, ease).call(() => this.signalFx(plotspr));
+			return true;
+		} else if (effect === "fade") {
+			obj.alpha = 0.0;
+			obj.x = posX;
+			obj.y = posY;
+			tween.get(obj).to({ alpha: 1.0 }, ms, ease).call(() => this.signalFx(plotspr));
+			return true;
+		}
+
+		obj.alpha = 1.0;
+		obj.x = posX;
+		obj.y = posY;
+		return false;
+	}
+
+	hideSpine(plotspr: any, target: string, effect: string = "", duration: number = 0, endX: number = -200, easeName?: string): boolean {
+		if (!this.scene || !target) return false;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+
+		let targets = [];
+		if (target === "all") {
+			for (let spr of this.scene.spriteList) {
+				if (spr.template === "vnt-spine" && spr.active) targets.push(spr);
+			}
+		} else {
+			let spr = this.scene.spr(target);
+			if (spr && spr.template === "vnt-spine" && spr.active && spr.get && spr.get("display")) targets.push(spr);
+		}
+		if (targets.length <= 0) return false;
+
+		if (ms <= 0 || !tween || skip || !effect) {
+			for (let spr of targets) {
+				let obj = spr.get("display").object;
+				tween && tween.get(obj);
+				spr.active = false;
+				obj.alpha = 1.0;
+			}
+			return false;
+		}
+
+		let ease = this.resolveEase(easeName);
+		let left = targets.length;
+		for (let spr of targets) {
+			let obj = spr.get("display").object;
+			let props: any = effect === "to-left-right" ? { x: endX, alpha: 0.0 } : { alpha: 0.0 };
+			tween.get(obj).to(props, ms, ease).call(() => {
+				spr.active = false;
+				obj.alpha = 1.0;
+				left--;
+				if (left <= 0) this.signalFx(plotspr);
+			});
+		}
+		return true;
 	}
 
 	showImg(plotspr: any, target: string, x: number, y: number, effect: string = "", duration: number = 0, startX: number = 0, easeName?: string): boolean {

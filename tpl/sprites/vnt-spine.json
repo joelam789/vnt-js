@@ -1,0 +1,24 @@
+{
+    "script": true,
+
+    "components":
+    {
+        "spine":
+        {
+            "png": "spine.png",
+            "json": "spine.json",
+			"atlas": "spine.atlas",
+			"animation": "walk"
+        },
+
+        "display":
+        {
+            "x": 10,
+            "y": 10,
+			"layer": "img",
+			"visible": true
+        }
+    }
+
+    
+}

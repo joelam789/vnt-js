@@ -28,9 +28,19 @@ rect = 865 450 180 60
 text = Settings
 click = open-settings
 
+## spine raptor
+png = spine/raptor.png
+json = spine/raptor-pro.json
+atlas = spine/raptor-pma.atlas
+animation = walk
+pos = 650 350
+scale = 0.5 0.5
+
 ### plot show-main-title no-wait no-save
 
 # show-bg bg1
+
+# show-spine raptor roar 530 500
 
 # show-btn btn1 btn2 btn3
 

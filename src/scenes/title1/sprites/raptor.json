@@ -1,0 +1,21 @@
+{
+    "active": false,
+    "script": false,
+    "template": "vnt-spine",
+    "components": {
+        "spine": {
+            "png": "spine/raptor.png",
+            "json": "spine/raptor-pro.json",
+            "atlas": "spine/raptor-pma.atlas",
+            "animation": "walk"
+        },
+        "display": {
+            "x": 650,
+            "y": 350,
+            "scale": {
+                "x": 0.5,
+                "y": 0.5
+            }
+        }
+    }
+}
