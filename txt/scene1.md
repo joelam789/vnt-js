@@ -162,16 +162,16 @@ Then guess what kind of books I like to read (times = {times})?
 ### plot q2
 
 c1
-Guess again!
+\# Guess again!
 
 ### plot try-to-guess no-savepoint
 
 ## choice-and-branch a1 a2 a3(times > 1) a4 a5
-historical stories
-science fictions
-horror stories
-fairy tales
-comics
+\#1 historical stories
+\#2 science fictions
+\#3 horror stories
+\#{times > 1 ? "4" : "3"} fairy tales
+\#{times > 1 ? "5" : "4"} comics
 
 ### plot a1
 

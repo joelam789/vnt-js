@@ -136,7 +136,8 @@ exports.genDialogScript = function(lines, ctx, callback) {
         if (npc.length > 0 ) npc = npc.replaceAll('"', '\\"');
         for (let i = npc.length > 0 ? 1 : 0; i<lines.length; i++) {
             if (lines[i].startsWith('# ')) cmds.push(lines[i]);
-            else words.push(lines[i]);
+            // "\#" at the start of a line shows "#" instead of running a command.
+            else words.push(lines[i].replace(/^\\#/, '#'));
         }
 
         if (callback) for (let line of cmds) ctx = callback(line, ctx);
@@ -198,11 +199,10 @@ exports.genDialogScript = function(lines, ctx, callback) {
 exports.processCommandLine = function (line, context) {
     //console.log("line", line);
     let parts = line.split(' ');
-    if (parts.length <= 1) return context;
-    context.command = parts[1].trim();
+    context.command = parts.length > 1 ? parts[1].trim() : "";
     let parser = context.parsers ? context.parsers.get(context.command) : null;
     if (!parser) {
-        console.warn("command parser not found:", context.command);
+        console.warn("command parser not found, line ignored (start dialog with \\# to show it):", line);
         return context;
     } else {
         return parser.parse(line, context);

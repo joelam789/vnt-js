@@ -847,20 +847,62 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
-	// "{name}" shows a variable, "{{" and "}}" show literal braces.
-	// Unknown names stay as written so a typo is visible on screen.
+	// "{expression}" shows its value, "{{" and "}}" show literal braces.
 	formatText(text: string): string {
 		if (!text || text.indexOf("{") < 0 && text.indexOf("}") < 0) return text;
-		return text.replace(/\{\{|\}\}|\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}/g, (match: string, name: string) => {
-			if (match === "{{") return "{";
-			if (match === "}}") return "}";
-			let value = this.readVarValue(name);
-			if (value === undefined) {
-				console.warn("unknown variable in text:", name);
-				return match;
+		let out = "";
+		let i = 0;
+		while (i < text.length) {
+			let pair = text.substr(i, 2);
+			if (pair === "{{" || pair === "}}") {
+				out += pair.charAt(0);
+				i += 2;
+				continue;
 			}
+			let end = text.charAt(i) === "{" ? this.findExprEnd(text, i) : -1;
+			if (end < 0) {
+				out += text.charAt(i++);
+				continue;
+			}
+			out += this.formatExpr(text.substring(i, end + 1));
+			i = end + 1;
+		}
+		return out;
+	}
+
+	// Index of the "}" closing the "{" at `open`, or -1. Braces inside quotes don't count.
+	private findExprEnd(text: string, open: number): number {
+		let quote = "";
+		for (let i = open + 1; i < text.length; i++) {
+			let ch = text.charAt(i);
+			if (quote) {
+				if (ch === "\\") i++;
+				else if (ch === quote) quote = "";
+			} else if (ch === '"' || ch === "'") quote = ch;
+			else if (ch === "{") return -1;
+			else if (ch === "}") return i;
+		}
+		return -1;
+	}
+
+	// Anything that can't be evaluated stays as written, so a typo is visible on screen.
+	private formatExpr(token: string): string {
+		let expr = token.substring(1, token.length - 1).trim();
+		if (!expr) return token;
+		try {
+			let unknown = "";
+			let parser = new VarExprParser(expr, (name) => {
+				let found = this.readVarValue(name);
+				if (found === undefined) unknown = name;
+				return found;
+			});
+			let value = parser.parse();
+			if (unknown) throw new Error("unknown variable " + unknown);
 			return value === null ? "" : String(value);
-		});
+		} catch (err) {
+			console.warn("cannot show in text:", token, err);
+			return token;
+		}
 	}
 
 	private readVarValue(name: string): any {
@@ -3561,10 +3603,19 @@ class VarExprParser {
 	}
 
 	parse(): any {
-		let value = this.parseOr();
+		let value = this.parseTernary();
 		this.skipSpace();
 		if (this.pos < this.src.length) throw new Error("unexpected token");
 		return value;
+	}
+
+	private parseTernary(): any {
+		let cond = this.parseOr();
+		if (!this.match("?")) return cond;
+		let yes = this.parseTernary();
+		if (!this.match(":")) throw new Error("missing :");
+		let no = this.parseTernary();
+		return cond ? yes : no;
 	}
 
 	private parseOr(): any {
@@ -3635,7 +3686,7 @@ class VarExprParser {
 	private parsePrimary(): any {
 		this.skipSpace();
 		if (this.match("(")) {
-			let value = this.parseOr();
+			let value = this.parseTernary();
 			if (!this.match(")")) throw new Error("missing )");
 			return value;
 		}

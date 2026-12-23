@@ -49,16 +49,20 @@ function processScriptSection(lines, context = null) {
     }
     if (lines && lines.length > 0) {
         let line = lines[0];
-        let len = line.length;
-        if (len >= 2 && line.charAt(0) == '#' && line.charAt(1) == '#') {
+        if (line.startsWith('### plot ')) {
+            // A plot header is one line; whatever follows it is ordinary content.
+            processCommandSection([line], context);
+            return processScriptSection(lines.slice(1), context);
+        } else if (line.startsWith('##')) {
             return processCommandSection(lines, context);
-        } else if (len >= 1 && line.charAt(0) == '#') {
-            for (let cmdLine of lines) {
-                if (cmdLine.length >= 1 && cmdLine.charAt(0) == '#' && cmdLine.charAt(1) != '#') {
-                    processCommandLine(cmdLine, context);
-                }
+        } else if (line.startsWith('#')) {
+            // Command lines run in order; the first other line starts a new section,
+            // so dialog written right under a command is kept.
+            let i = 0;
+            while (i < lines.length && lines[i].startsWith('#') && !lines[i].startsWith('##')) {
+                processCommandLine(lines[i++], context);
             }
-            return context;
+            return processScriptSection(lines.slice(i), context);
         } else {
             return processTextSection(lines, context);
         }
