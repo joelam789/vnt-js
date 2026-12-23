@@ -51,12 +51,14 @@ export class SceneDialogSpriteDialogBox1 {
                 vntSys.appendDialogHistory(speaker ? speaker : "", words);
             }
             if (vntSys && vntSys.onDialogOpen) {
-                vntSys.onDialogOpen(plotspr);
+                vntSys.onDialogOpen(plotspr, words, more);
             }
             if (vntSys && vntSys.applySpeakerFocus) {
                 vntSys.applySpeakerFocus(speaker ? speaker : "");
             }
-            let skipping = vntSys && vntSys.isSkipping && vntSys.isSkipping();
+            // Lines replayed after a load appear at once, like skipped ones.
+            let skipping = vntSys && ((vntSys.isSkipping && vntSys.isSkipping())
+                || (vntSys.isReplaying && vntSys.isReplaying()));
             let monologue = vntSys && vntSys.isMonologue && vntSys.isMonologue();
             if (vntSys && vntSys.applyDialogChrome) vntSys.applyDialogChrome();
 
@@ -163,7 +165,8 @@ export class SceneDialogSpriteDialogBox1 {
             let showing = chatbox.active;
             let display = chatbox.get("display").object;
             let vntSys: any = spr.scene.sys("vnt");
-            let skipping = vntSys && vntSys.isSkipping && vntSys.isSkipping();
+            let skipping = vntSys && ((vntSys.isSkipping && vntSys.isSkipping())
+                || (vntSys.isReplaying && vntSys.isReplaying()));
             let canShowAnima = showing && tween && display && chatbox.custom.posY 
                                 && chatbox.custom.maxH && chatbox.custom.minH;
             if (canShowAnima && needAnima && !skipping) {
@@ -218,6 +221,7 @@ export class SceneDialogSpriteDialogBox1 {
         let answer1 = spr.scene.spr("vnt-answer-box1").code;
         let vntSys: any = spr.scene.sys("vnt");
         if (vntSys && vntSys.formatText) options = options.map((option) => vntSys.formatText(option));
+        if (vntSys && vntSys.onAnswerOpen) vntSys.onAnswerOpen(options);
         if (answer1) answer1.open(spr, options, gap);
     }
     

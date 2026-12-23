@@ -63,7 +63,9 @@ exports.parse = function (lines, ctx) {
             return item + "]";
         });
 
-        let script = "{ let vnt_choices = [" + choices.join(", ") + "].filter((item) => item[2] !== false);";
+        // Typed "any": without it TypeScript rejects item[2] when no option has a condition.
+        let script = "{ let vnt_choices: any = [" + choices.join(", ") + "];";
+        script += "vnt_choices = vnt_choices.filter((item) => item[2] !== false);";
         // With every option hidden there is nothing to ask, so the plot just continues.
         script += "if (vnt_choices.length > 0) {";
         script += "dialog.answer(sprite, vnt_choices.map((item) => item[0]));";

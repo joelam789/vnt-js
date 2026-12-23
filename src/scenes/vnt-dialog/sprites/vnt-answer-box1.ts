@@ -137,6 +137,8 @@ export class SceneDialogSpriteAnswerBox1 {
     selectAnswer(spr) {
         let flag = spr && spr.custom ? spr.custom.flag : 0;
         this.selected = flag;
+        let vntSys: any = spr.scene.sys("vnt");
+        if (vntSys && vntSys.onAnswerSelected) vntSys.onAnswerSelected(flag);
         this.close();
         let chatmsg = spr.scene.sprites["vnt-dialog-text1"];
         if (chatmsg) chatmsg.code.onDisplayDone(false, false);

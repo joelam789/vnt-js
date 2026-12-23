@@ -73,6 +73,17 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	gamepad: any = null;
 	keyboard: any = null;
 	holdon: boolean = false;
+	// Set while a loaded game is fast-forwarding to the line it was saved on.
+	replay: {
+		lines: Array<string>,
+		choices: Array<number>,
+		lineCount: number,
+		choiceCount: number,
+		snapshots: number,
+		idle: number,
+		voice: string
+	} = null;
+	private replayCover: any = null;
 	movieSkipBlocked: boolean = false;
 	weatherState: { kind: string, count: number, speed: number, wind: number } = null;
 	snowFlakes: Array<{ spr: OGE2D.Sprite, baseX: number, phase: number, sway: number, spin: number, vy: number }> = [];
@@ -220,6 +231,14 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	update(scene: OGE2D.Scene, time: number) {
+		if (this.replay) {
+			// Input, skip and auto stay off; only the replay moves the story forward.
+			this.updateReplay(time);
+			this.updateMovie(scene);
+			this.updateBgmFade(scene, time);
+			this.updateWeather(scene, time);
+			return;
+		}
 		this.handleKeyboard(scene);
 		this.updateEscape(scene);
 		this.updateUiHide(scene);
@@ -296,6 +315,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!scale || scale <= 0) scale = 1;
 		canvas.style.width = Math.floor(gw * scale) + "px";
 		canvas.style.height = Math.floor(gh * scale) + "px";
+		this.placePreviewCanvas();
 	}
 
 	setFullscreen(enable: boolean) {
@@ -350,7 +370,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	canToggleUiHidden(): boolean {
-		if (!this.scene || this.scene.paused) return false;
+		if (!this.scene || this.scene.paused || this.replay) return false;
 		if (this.savebox && this.savebox.active) return false;
 		if (this.histbox && this.histbox.active) return false;
 		if (this.settingsbox && this.settingsbox.active) return false;
@@ -509,7 +529,13 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		return this.currentLineRead;
 	}
 
-	onDialogOpen(plotspr: any) {
+	isReplaying(): boolean {
+		return !!this.replay;
+	}
+
+	onDialogOpen(plotspr: any, words: Array<string> = [], more: boolean = false) {
+		// May end the replay, so this line is shown normally.
+		this.recordLine((words || []).join("\n"), more);
 		let key = this.getPlotKey(plotspr);
 		if (key !== this.currentPlotKey) {
 			this.currentPlotKey = key;
@@ -519,6 +545,115 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.currentLineRead = this.isLineRead(key, this.plotLineIndex);
 		if (this.isSkipping() && !this.canSkipCurrentLine()) {
 			this.stopSkip();
+		}
+	}
+
+	onAnswerOpen(options: Array<string>) {
+		this.recordLine((options || []).join("\n"), false);
+	}
+
+	onAnswerSelected(choice: number) {
+		let position = this.getPosition();
+		if (position) position.choices.push(choice);
+	}
+
+	// Lines and choices shown since the last snapshot: where a save made now is.
+	private getPosition(): { lines: Array<string>, choices: Array<number> } {
+		let game: any = this.scene ? this.scene.game : null;
+		let snapshot = game && game.components ? game.components["snapshot"] : null;
+		return snapshot ? snapshot.position : null;
+	}
+
+	private recordLine(text: string, more: boolean) {
+		let position = this.getPosition();
+		if (position) position.lines.push(text);
+		let replay = this.replay;
+		if (!replay) return;
+		replay.idle = 0;
+		let index = replay.lineCount++;
+		if (text !== replay.lines[index]) {
+			this.finishReplay("the script has changed since this save, stopped at the first different line");
+		} else if (index >= replay.lines.length - 1) {
+			this.finishReplay();
+		} else if (!more) {
+			replay.voice = "";
+		}
+	}
+
+	private startReplay(position: any) {
+		if (!position || !position.lines || position.lines.length <= 0) return;
+		this.replay = {
+			lines: position.lines.slice(),
+			choices: (position.choices || []).slice(),
+			lineCount: 0,
+			choiceCount: 0,
+			snapshots: 0,
+			idle: 0,
+			voice: ""
+		};
+		this.showReplayCover();
+	}
+
+	private updateReplay(time: number) {
+		let replay = this.replay;
+		this.showReplayCover();
+		replay.idle += time;
+		if (replay.idle > 10000) {
+			this.finishReplay("the saved line could not be reached");
+			return;
+		}
+		if (this.isAnswering()) {
+			let choice = replay.choices[replay.choiceCount++];
+			let items: Array<any> = this.scene.pools["vnt-answer-box1"] || [];
+			let item = items.filter((spr) => spr.active && spr.custom && spr.custom.flag === choice)[0];
+			let answerbox: any = this.scene.spr("vnt-answer-box1");
+			if (item && answerbox) answerbox.code.selectAnswer(item);
+			else this.finishReplay("a saved choice is no longer available");
+			return;
+		}
+		let chatbox: any = this.dialog;
+		if (chatbox && chatbox.active && chatbox.custom && chatbox.custom.status === "done") chatbox.code.next();
+	}
+
+	private finishReplay(warning: string = "") {
+		let replay = this.replay;
+		if (!replay) return;
+		this.replay = null;
+		if (warning) console.warn("load: " + warning);
+		if (this.replayCover && this.replayCover.parent) this.replayCover.parent.removeChild(this.replayCover);
+		// Only the voice of the line we stopped on is heard.
+		if (replay.voice) this.playVoice(replay.voice);
+	}
+
+	// Black cover on top of the stage: hides the fast-forward and swallows clicks.
+	private showReplayCover() {
+		let game: any = this.scene ? this.scene.game : null;
+		let disp = game && game.components ? game.components["display"] : null;
+		let stage = disp ? disp.object : null;
+		let pixiNs: any = (window as any).PIXI;
+		if (!stage || !pixiNs) return;
+		if (!this.replayCover) {
+			this.replayCover = new pixiNs.Graphics().rect(0, 0, game.width, game.height).fill(0x000000);
+			this.replayCover.eventMode = "static";
+			this.replayCover.zIndex = 1000000;
+		}
+		if (stage.children[stage.children.length - 1] !== this.replayCover) stage.addChild(this.replayCover);
+	}
+
+	// Drops whatever the dialog was showing before a load.
+	private resetDialogState() {
+		let answerbox: any = this.scene.spr("vnt-answer-box1");
+		if (answerbox && answerbox.code && answerbox.code.isAnswering()) answerbox.code.close();
+		let chatmsg: any = this.scene.spr("vnt-dialog-text1");
+		if (chatmsg && chatmsg.code) {
+			chatmsg.code.disableCurrent();
+			chatmsg.code.clearHistory();
+			chatmsg.code.current = [];
+		}
+		let chatbox: any = this.dialog;
+		if (chatbox && chatbox.custom) {
+			chatbox.custom.status = "";
+			chatbox.custom.more = false;
 		}
 	}
 
@@ -761,6 +896,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
         //console.log("scene onPointerdown: " + scene.name + " - x=" + pos.x + " , y=" + pos.y);
 		let unlockGesture = this.movieSkipBlocked;
 		this.movieSkipBlocked = false;
+		if (this.replay) return;
 		if (this.settingsbox && this.settingsbox.active) return;
 		if (this.uiHidden) {
 			this.setUiHidden(false);
@@ -988,11 +1124,34 @@ export class VisualNovelTemplate implements OGE2D.Updater {
         let gameh = this.scene.game.get("display").height;
 		let canv = document.createElement("canvas");
         canv.id = "temp-canvas";
-        canv.style.position = "absolute";
-        canv.style.left = "250px";
-        canv.style.top = "140px";
+        canv.style.position = "fixed";
 		canv.style.zIndex = "10";
 		return canv;
+	}
+
+	// The preview is an HTML canvas over the game, so it has to follow the
+	// position and scale the game canvas currently has in the window.
+	private placePreviewCanvas() {
+		let preview = document.getElementById("temp-canvas") as HTMLCanvasElement;
+		let canvas: any = this.getGameCanvas();
+		let game: any = this.scene ? this.scene.game : null;
+		if (!preview || !canvas || !game) return;
+		let width = game.width * 3 / 8, height = game.height * 3 / 8;
+		// Position in game pixels: centred on the preview frame of the save form.
+		let x = 250, y = 140;
+		let frame = this.scene.spr("vnt-save-pv-screen1");
+		let frameObj: any = frame && frame.get("display") ? frame.get("display").object : null;
+		if (frameObj) {
+			let bounds = frameObj.getBounds();
+			x = bounds.x + (bounds.width - width) / 2;
+			y = bounds.y + (bounds.height - height) / 2;
+		}
+		let rect = canvas.getBoundingClientRect();
+		let scaleX = rect.width / game.width, scaleY = rect.height / game.height;
+		preview.style.left = (rect.left + x * scaleX) + "px";
+		preview.style.top = (rect.top + y * scaleY) + "px";
+		preview.style.width = (width * scaleX) + "px";
+		preview.style.height = (height * scaleY) + "px";
 	}
 
 	screenshot() {
@@ -1022,6 +1181,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
     }
 
 	snapshot() {
+		// The replayed plot takes one snapshot as it starts. A second one means
+		// the story has moved past the part that was saved.
+		if (this.replay && ++this.replay.snapshots > 1) {
+			this.finishReplay("the saved line is no longer in this plot");
+		}
 		let newOne = { 
 			bg: this.vnt && this.vnt.bg ? this.vnt.bg : null,
 			bgm: this.vnt && this.vnt.bgm ? this.vnt.bgm : null,
@@ -1031,6 +1195,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			gvars: JSON.parse(JSON.stringify(this.scene.game.components["vars"])),
 			scene: this.scene ? this.scene.name : "",
 			plot: "",
+			position: { lines: <Array<string>>[], choices: <Array<number>>[] },
 			weather: this.weatherState ? {
 				kind: this.weatherState.kind,
 				count: this.weatherState.count,
@@ -1095,10 +1260,16 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.cancelShake();
 		this.cancelFlash();
 		this.flushBgmFades();
+		if (this.replay) {
+			this.replay.voice = "";
+			this.finishReplay();
+		}
 		this.stopSound();
+		this.stopVoice();
 		this.stopMovie(undefined, false);
 		this.stopSkip();
 		this.stopAuto();
+		this.holdon = false;
 		this.pendingPlot = false;
 		this.currentPlotKey = "";
 		this.plotLineIndex = -1;
@@ -1119,6 +1290,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			});
 			return;
 		}
+		this.resetDialogState();
 		if (this.scene) this.scene.reset();
 		if (this.vnt) this.monologueMode = !!this.vnt.monologue;
 		if (this.vnt && this.vnt.dialogFont) this.dialogFont = this.normalizeDialogFont(this.vnt.dialogFont);
@@ -1126,8 +1298,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.applyDialogChrome();
 		if (oldOne.bgm) this.playBgm(oldOne.bgm);
 		else this.stopBgm();
-		if (!oldOne.displays || oldOne.displays.length <= 0) return;
-		for (let display of oldOne.displays) {
+		for (let display of oldOne.displays || []) {
 			let spr = this.scene.spr(display.spr);
 			let pixiSpr = spr && spr.get("display") ? spr.get("display").object : null;
 			if (pixiSpr && spr && (spr.template == "vnt-spine" || display.kind == "spine")) {
@@ -1173,6 +1344,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (oldOne.vnt) {
 			this.scene.components["vnt"] = oldOne.vnt;
 			this.vnt = oldOne.vnt;
+			this.vnt.voice = ""; // Nothing is playing yet, so let the same voice start again.
 			this.ensureHistory();
 		}
 		if (oldOne.gvnt) {
@@ -1185,8 +1357,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (oldOne.gvars) {
 			this.scene.game.components["vars"] = oldOne.gvars;
 		}
-		// Load always restarts the saved plot from the beginning, so drop any
-		// in-plot lines; scene history from the snapshot is kept as-is.
+		// The saved plot runs again from its beginning (then replays up to the saved
+		// line), so drop in-plot lines; scene history from the snapshot is kept.
 		this.clearPlotHistory();
 		if (activeBg) {
 			activeBg.active = true;
@@ -1197,6 +1369,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.setBackgroundImageName("");
 		}
 		if (activePlot) {
+			this.startReplay(oldOne.position);
 			this.scene.timeout(100, () => activePlot.active = true);
 		}
 		this.applyWeather();
@@ -1358,13 +1531,20 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
-	setSaveItemSelected(textObj: any, selected: boolean) {
-		if (!textObj) return;
-		// tint avoids fontWeight texture rebuilds that thrash the canvas/text pools
-		textObj.tint = selected ? 0xffff66 : 0xffffff;
-		if (textObj.style && textObj.style.fontWeight === "bold") {
-			textObj.style.fontWeight = "normal";
-		}
+	// Tints the slot's box, not its text: the text is dark, and tinting a dark
+	// colour yellow is invisible.
+	setSaveItemSelected(item: any, selected: boolean) {
+		let obj = item && item.get("display") ? item.get("display").object : null;
+		if (obj) obj.tint = selected ? 0xffff66 : 0xffffff;
+	}
+
+	// Save times are stored as ISO (UTC) strings and shown in local time.
+	private formatSaveTime(value: string): string {
+		let date = new Date(value);
+		if (isNaN(date.getTime())) return value;
+		let pad = (n: number) => (n < 10 ? "0" : "") + n;
+		return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate())
+			+ " " + pad(date.getHours()) + ":" + pad(date.getMinutes());
 	}
 
 	showSaveLoad(wantToSave: boolean = true, visible: boolean = true) {
@@ -1380,14 +1560,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			for (let i=1; i<=total; i++) {
 				let savedt = localStorage.getItem(this.getDataNamePrefix() 
 													+ "vnt-save-item" + i + "-datetime");
-				if (!savedt) savedt = "(Empty)";
-				let text1 = this.scene.spr("vnt-save-item" + i + "-text1");
-				if (text1) this.setSaveItemSelected(text1.get("display").object, false);
+				savedt = savedt ? this.formatSaveTime(savedt) : "(Empty)";
+				this.setSaveItemSelected(this.scene.spr("vnt-save-item" + i), false);
 				let text2 = this.scene.spr("vnt-save-item" + i + "-text2");
-				if (text2) {
-					this.setSaveItemSelected(text2.get("display").object, false);
-					text2.get("display").object.text = savedt;
-				}
+				if (text2) text2.get("display").object.text = savedt;
 			}
 			let title = this.scene.spr("vnt-save-title1");
 			if (title) title.get("display").object.text = this.loadsave ? "Load Game" : "Save Game";
@@ -1768,13 +1944,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!item) return;
 		let total = 4;
 		for (let i=1; i<=total; i++) {
-			let text1 = item.scene.spr("vnt-save-item" + i + "-text1");
-			let text2 = item.scene.spr("vnt-save-item" + i + "-text2");
-			if (text1) this.setSaveItemSelected(text1.get("display").object, false);
-			if (text2) this.setSaveItemSelected(text2.get("display").object, false);
+			this.setSaveItemSelected(item.scene.spr("vnt-save-item" + i), false);
 		}
-		this.setSaveItemSelected(item.scene.spr(item.name + "-text1").get("display").object, true);
-		this.setSaveItemSelected(item.scene.spr(item.name + "-text2").get("display").object, true);
+		this.setSaveItemSelected(item, true);
 		this.saveitem = item;
 
 		let saveimg = localStorage.getItem(this.getDataNamePrefix() + item.name + "-screenshot");
@@ -1799,6 +1971,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			};
 			img.src = saveimg;
 			if (canv && needNewCanvas) document.getElementById("game").appendChild(canv);
+			this.placePreviewCanvas();
 
 		} else {
 			console.log("Data not found: " + this.getDataNamePrefix() + item.name + "-screenshot");
@@ -2826,6 +2999,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	private canSkipWait(plotspr: any): boolean {
+		if (this.replay) return true;
 		if (!this.isSkipping()) return false;
 		if (this.isSkipUnreadAllowed()) return true;
 		let key = plotspr ? this.getPlotKey(plotspr) : this.currentPlotKey;
@@ -3403,6 +3577,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	playVoice(voiceName: string) {
+		if (this.replay) {
+			this.replay.voice = voiceName;
+			return;
+		}
 		// playVoice runs right before the next dialog.open; keep voice if the
 		// upcoming line is unread and skip is about to stop on it.
 		if (this.isSkipping()) {
@@ -3426,6 +3604,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	stopVoice() {
+		if (this.replay) this.replay.voice = "";
 		if (this.scene && this.vnt && this.vnt.voice) {
 			this.scene.game.lib("audio").sounds[this.vnt.voice].stop();
 			this.vnt.voice = "";
@@ -3433,6 +3612,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	playSound(soundName: string, volume: number = 1.0) {
+		if (this.replay) return;
 		if (this.isSkipping()) {
 			if (this.isSkipUnreadAllowed() || this.isLineRead(this.currentPlotKey, this.plotLineIndex + 1)) {
 				return;
