@@ -42,6 +42,8 @@ function readBranches(text) {
     return branches;
 }
 
+exports.readBranches = readBranches; // also used by check-scripts.js
+
 exports.parse = function (lines, ctx) {
     if (ctx.script) {
         let header = lines[0].trim();

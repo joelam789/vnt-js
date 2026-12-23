@@ -1,6 +1,7 @@
 ﻿
 const fs = require("fs");
 const del = require('del');
+const checker = require('./check-scripts.js');
 
 const version = "0.0.1";
 
@@ -74,6 +75,61 @@ function processScriptLines(lines, context) {
     if (!lines || !context || !context.script) return;
     for (let line of lines) context.script += '\n' + line;
     context.script += '\n';
+}
+
+// Splits a script into blocks of lines: "section" (separated by blank lines) and "code"
+// (```js). Comments are dropped, and each line keeps its line number for error messages.
+function readScript(script) {
+    let items = [];
+    let section = [];
+    let commentMode = false;
+    let scriptMode = false;
+    let scriptLines = [];
+
+    let lines = script.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+        let line = lines[i].trim();
+        let no = i + 1;
+
+        if (scriptMode) {
+            if (line.startsWith('```')) {
+                scriptMode = false;
+                items.push({ type: "code", lines: scriptLines });
+                scriptLines = [];
+            } else {
+                scriptLines.push({ text: line, no: no });
+            }
+            continue;
+        }
+
+        if (line.startsWith('<!--') && line.endsWith('-->')) continue; // ignore comments
+        if (commentMode) {
+            if (line.endsWith('-->')) commentMode = false;
+            continue;
+        }
+        if (line.startsWith('<!--')) {
+            commentMode = true;
+            continue;
+        }
+        if (line.startsWith('[//]:')) continue; // ignore comments
+
+        if (line.startsWith('```')) {
+            scriptMode = true;
+            scriptLines = [];
+            continue;
+        }
+
+        if (line.length <= 0 && section.length > 0) {
+            items.push({ type: "section", lines: section });
+            section = [];
+        } else if (line.length > 0) {
+            section.push({ text: line, no: no });
+        }
+    }
+
+    if (section.length > 0) items.push({ type: "section", lines: section });
+
+    return items;
 }
 
 exports.generate = function () {
@@ -169,6 +225,8 @@ exports.generate = function () {
     context.game.width = gameSetting.components.display.width;
     context.game.height = gameSetting.components.display.height;
 
+    let checkedFiles = [];
+
     // read and process every .md file like this (loop) -
     for (let scriptFile of scriptFiles) {
     // (loop start)
@@ -209,57 +267,15 @@ exports.generate = function () {
         
         // read ./txt/scene1.md
         let script = fs.readFileSync(scriptFolder + "/" + scriptFile, 'utf8');
-        let lines = script.split('\n');
+        let items = readScript(script);
+        checkedFiles.push({ name: scriptName, path: "txt/" + scriptFile, items: items });
 
         // update scene content with ./txt/scene1.md
 
-        let section = [];
-        let commentMode = false;
-        let scriptMode = false;
-        let scriptLines = [];
-        for (let line of lines) {
-
-            line = line.trim();
-
-            if (scriptMode) {
-                if (line.startsWith('```')) {
-                    scriptMode = false;
-                    processScriptLines(scriptLines, context);
-                    scriptLines = [];
-                } else {
-                    scriptLines.push(line);
-                }
-                continue;
-            }
-
-            if (line.startsWith('<!--') && line.endsWith('-->')) continue; // ignore comments
-            if (commentMode) {
-                if (line.endsWith('-->')) commentMode = false;
-                continue;
-            }
-            if (line.startsWith('<!--')) {
-                commentMode = true;
-                continue;
-            }
-            if (line.startsWith('[//]:')) continue; // ignore comments
-
-            if (line.startsWith('```')) {
-                scriptMode = true;
-                scriptLines = [];
-                continue;
-            }
-            
-            if (line.length <= 0 && section.length > 0) {
-                processScriptSection(section, context);
-                section = [];
-            } else if (line.length > 0) {
-                section.push(line);
-            }
-        }
-
-        if (section.length > 0) {
-            processScriptSection(section, context);
-            section = [];
+        for (let item of items) {
+            let lines = item.lines.map((line) => line.text);
+            if (item.type === "code") processScriptLines(lines, context);
+            else processScriptSection(lines, context);
         }
 
         if (context.bg) {
@@ -282,4 +298,30 @@ exports.generate = function () {
     // output game setting
     fs.writeFileSync(gameSettingFile, JSON.stringify(context.game, null, 4), 'utf8');
 
+    reportUndefinedNames(checkedFiles, parsers, config, scriptNames);
+}
+
+// Runs after everything is written, so ./src/ stays complete even when this fails.
+function reportUndefinedNames(files, parsers, config, scriptNames) {
+    // scenes come from ./txt/*.md, or are written by hand in ./tpl/scenes/
+    let sceneNames = new Set(scriptNames);
+    if (fs.existsSync("./tpl/scenes")) for (let name of fs.readdirSync("./tpl/scenes")) sceneNames.add(name);
+
+    let variables = [];
+    for (let setting of [config.game, config.scene]) {
+        if (setting.components && setting.components.vars) variables.push(...Object.keys(setting.components.vars));
+    }
+
+    let errors = checker.check(files, {
+        parsers: parsers,
+        readValue: parsers.get("vnts").readValue,
+        sceneNames: sceneNames,
+        variables: variables
+    });
+    if (errors.length <= 0) return;
+
+    for (let error of errors) console.error(error.file + ":" + error.line + ": " + error.message);
+    let failure = new Error(errors.length + " script error(s) in ./txt/, listed above");
+    failure.showStack = false;
+    throw failure;
 }

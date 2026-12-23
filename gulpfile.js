@@ -18,6 +18,7 @@ const tsconfig = require('gulp-typescript').createProject('tsconfig.json');
 const mainScriptFileName = "vnt";
 
 const generator = require("./gengame.js");
+const packConfig = require("./gen-pack-config.js");
 
 gulp.task('clear-src', async () => {
     del.sync(["./src/**/*"]);
@@ -37,6 +38,10 @@ gulp.task('gen-game', gulp.series(
     'copy-tpl',
     'gen-scripts'
 ));
+
+gulp.task('gen-pack-config', async () => {
+    packConfig.generate();
+});
 
 gulp.task('pack', async () => {
 
@@ -67,6 +72,7 @@ gulp.task('pack', async () => {
                 for (let k=0; k<zipBuffer.length; k++) zipBuffer[k] = zipBuffer[k] ^ simpleKeys[k % simpleKeys.length];
                 if (fs.existsSync(this.path + ".data")) del.sync(this.path + ".data");
                 fs.writeFileSync(this.path + ".data" , zipBuffer, {encoding: "binary"});
+                del.sync(this.path); // only ship the encrypted one
             }
 
             let idx = outputFilepaths.indexOf(this.path);
@@ -246,6 +252,7 @@ gulp.task("build-and-bundle", gulp.series(
              'copy-index',
              'copy-resource',
              'copy-game-content',
+             'gen-pack-config',
              'pack',
              'transpile-ts',
              'bundle')
@@ -255,6 +262,7 @@ gulp.task("copy-and-pack", gulp.series(
              'clear-dist',
              'copy-resource',
              'copy-game-content',
+             'gen-pack-config',
              'pack')
 );
 

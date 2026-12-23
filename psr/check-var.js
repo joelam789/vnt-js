@@ -32,6 +32,8 @@ function readCondition(line) {
     };
 }
 
+exports.readCondition = readCondition; // also used by check-scripts.js
+
 exports.parse = function (content, ctx) {
     let line = Array.isArray(content) ? content[0] : content;
     if (!line || !ctx.script) return ctx;

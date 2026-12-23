@@ -8,8 +8,12 @@ exports.parse = function (content, ctx) {
     if (!target) return ctx;
     let param1 = parts.length > 3 ? parts[3].trim() : "";
     let value = ctx.macros ? ctx.macros.get(target) : null;
-    if (ctx.vnts && value) {
-        return ctx.vnts.processCommandLine(value, ctx);
+    if (!ctx.runningMacros) ctx.runningMacros = new Set();
+    // a macro running itself is skipped here, check-scripts.js reports it
+    if (ctx.vnts && value && !ctx.runningMacros.has(target)) {
+        ctx.runningMacros.add(target);
+        ctx = ctx.vnts.processCommandLine(value, ctx);
+        ctx.runningMacros.delete(target);
     }
     return ctx;
 }
