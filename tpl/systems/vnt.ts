@@ -1345,7 +1345,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
             .drawImage(fullscr, (fullscr.width-gamew)/2, (fullscr.height-gameh)/2,
                         gamew, gameh, 0, 0, canv.width, canv.height);
 		
-		let imgData = canv.toDataURL("image/jpeg", 1.0);
+		// localStorage holds about 5 MB: at full quality 20 save slots would not fit
+		let imgData = canv.toDataURL("image/jpeg", 0.85);
 		localStorage.setItem(this.getDataNamePrefix() + "current-screenshot", imgData);
 
     }
@@ -1756,8 +1757,49 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		return null;
 	}
 
+	// The save/load form shows 4 slots at a time; vnt-save-item1..4 are the
+	// boxes on screen, and the page decides which save records they stand for.
+	private readonly saveSlotsPerPage = 4;
+	private readonly savePageCount = 5;
+	private savePage = 0;
+
+	// "vnt-save-item6" for the second box of the second page
+	private saveRecordName(item: any): string {
+		let box = parseInt(item.name.replace("vnt-save-item", ""), 10);
+		return "vnt-save-item" + (this.savePage * this.saveSlotsPerPage + box);
+	}
+
+	private refreshSaveItems() {
+		for (let i=1; i<=this.saveSlotsPerPage; i++) {
+			let number = this.savePage * this.saveSlotsPerPage + i;
+			let savedt = localStorage.getItem(this.getDataNamePrefix() + "vnt-save-item" + number + "-datetime");
+			savedt = savedt ? this.formatSaveTime(savedt) : "(Empty)";
+			this.setSaveItemSelected(this.scene.spr("vnt-save-item" + i), false);
+			let text1 = this.scene.spr("vnt-save-item" + i + "-text1");
+			if (text1) text1.get("display").object.text = "No." + number;
+			let text2 = this.scene.spr("vnt-save-item" + i + "-text2");
+			if (text2) text2.get("display").object.text = savedt;
+		}
+		let prevSpr = this.scene.spr("vnt-save-prev1");
+		let nextSpr = this.scene.spr("vnt-save-next1");
+		if (prevSpr) prevSpr.get("display").object.alpha = this.savePage > 0 ? 1.0 : 0.4;
+		if (nextSpr) nextSpr.get("display").object.alpha = this.savePage < this.savePageCount - 1 ? 1.0 : 0.4;
+	}
+
+	turnSavePage(delta: number) {
+		if (!this.scene || !this.savebox || !this.savebox.active) return;
+		let page = Math.max(0, Math.min(this.savePageCount - 1, this.savePage + delta));
+		if (page === this.savePage) return;
+		this.savePage = page;
+		// the selected slot belongs to the page being left
+		this.saveitem = null;
+		let preview = document.getElementById("temp-canvas");
+		if (preview) document.getElementById("game").removeChild(preview);
+		this.refreshSaveItems();
+	}
+
 	clearSavedRecords() {
-		let total = 4;
+		let total = this.saveSlotsPerPage * this.savePageCount;
 		for (let i=1; i<=total; i++) {
 			let prefix = this.getDataNamePrefix() + "vnt-save-item" + i;
 			localStorage.setItem(prefix + "-screenshot", "");
@@ -1795,7 +1837,6 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	showSaveLoad(wantToSave: boolean = true, visible: boolean = true) {
-		let total = 4;
 		if (visible) {
 			this.setUiHidden(false);
 			this.stopSkip();
@@ -1804,14 +1845,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.scene && this.savebox && visible) {
 			this.loadsave = !wantToSave;
 			if (wantToSave) this.screenshot();
-			for (let i=1; i<=total; i++) {
-				let savedt = localStorage.getItem(this.getDataNamePrefix() 
-													+ "vnt-save-item" + i + "-datetime");
-				savedt = savedt ? this.formatSaveTime(savedt) : "(Empty)";
-				this.setSaveItemSelected(this.scene.spr("vnt-save-item" + i), false);
-				let text2 = this.scene.spr("vnt-save-item" + i + "-text2");
-				if (text2) text2.get("display").object.text = savedt;
-			}
+			this.refreshSaveItems();
 			let title = this.scene.spr("vnt-save-title1");
 			if (title) title.get("display").object.text = this.loadsave ? "Load Game" : "Save Game";
 		}
@@ -2193,14 +2227,14 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	selectSaveItem(item) {
 		if (!item) return;
-		let total = 4;
-		for (let i=1; i<=total; i++) {
+		for (let i=1; i<=this.saveSlotsPerPage; i++) {
 			this.setSaveItemSelected(item.scene.spr("vnt-save-item" + i), false);
 		}
 		this.setSaveItemSelected(item, true);
 		this.saveitem = item;
 
-		let saveimg = localStorage.getItem(this.getDataNamePrefix() + item.name + "-screenshot");
+		let record = this.saveRecordName(item);
+		let saveimg = localStorage.getItem(this.getDataNamePrefix() + record + "-screenshot");
 		if (saveimg) {
 			//console.log("vnt-" + item.name + "-screenshot", saveimg);
 			let needNewCanvas = false;
@@ -2225,7 +2259,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.placePreviewCanvas();
 
 		} else {
-			console.log("Data not found: " + this.getDataNamePrefix() + item.name + "-screenshot");
+			console.log("Data not found: " + this.getDataNamePrefix() + record + "-screenshot");
 			let oldOne = document.getElementById("temp-canvas");
 			if (oldOne) document.getElementById("game").removeChild(oldOne);
 		}
@@ -2237,20 +2271,22 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (item) {
 			let prefix = this.getDataNamePrefix();
 			let imgData = localStorage.getItem(prefix + "current-screenshot");
-			localStorage.setItem(prefix + item.name + "-screenshot", imgData);
-			localStorage.setItem(prefix + item.name + "-plot", JSON.stringify(this.getSnapshot()));
-			localStorage.setItem(prefix + item.name + "-datetime", nowdt.toISOString());
-			console.log("Saved game to " + item.name);
+			let record = this.saveRecordName(item);
+			localStorage.setItem(prefix + record + "-screenshot", imgData);
+			localStorage.setItem(prefix + record + "-plot", JSON.stringify(this.getSnapshot()));
+			localStorage.setItem(prefix + record + "-datetime", nowdt.toISOString());
+			console.log("Saved game to " + record);
 		}
 	}
 
 	loadFromItem() {
 		let item = this.saveitem;
-		let plotData = item ? localStorage.getItem(this.getDataNamePrefix() + item.name + "-plot") : null;
+		let record = item ? this.saveRecordName(item) : "";
+		let plotData = record ? localStorage.getItem(this.getDataNamePrefix() + record + "-plot") : null;
 		let plotState = plotData ? JSON.parse(plotData) : null;
 		if (plotState) {
 			this.restoreSnapshot(plotState);
-			console.log("Loaded game from " + item.name);
+			console.log("Loaded game from " + record);
 		} else {
 			console.log("No game record loaded");
 		}

@@ -587,6 +587,10 @@ finish = finish-preloading
 # dialog-font family=Times New Roman size=20 color=#ffff00
 ```
 
+### 存讀檔畫面
+
+共有 5 頁，每頁 4 格，合計 20 個存檔位置。用標題右邊的 ⯅、⯆ 按鈕翻頁。
+
 ### 存讀檔畫面的高亮顏色
 
 存檔和讀檔畫面中，選中欄位的顏色在 `txt/config.json` 的 `game.components.vnt` 設定：

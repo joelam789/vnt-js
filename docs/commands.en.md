@@ -587,6 +587,10 @@ Defaults: `Verdana`, 16, `#ffffff`, text position `35 45` (relative to the dialo
 # dialog-font family=Times New Roman size=20 color=#ffff00
 ```
 
+### Save/load screen
+
+There are 5 pages of 4 slots, 20 save slots in all. Turn pages with the ⯅ and ⯆ buttons to the right of the title.
+
 ### Highlight color on the save/load screen
 
 The color of the selected slot on the save and load screens is set in `game.components.vnt` in `txt/config.json`:

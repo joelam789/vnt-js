@@ -1,0 +1,33 @@
+{
+    "active": true,
+    "script": false,
+    "template": "vnt-btn-text",
+
+    "components":
+    {
+        "text":
+        {
+            "content": "⯅",
+            "style":
+            {
+                "fontSize": 26
+            }
+        },
+
+        "display":
+        {
+            "parent": "vnt-save-prev1",
+
+            "layer": "ui2",
+
+            "x": 30,
+            "y": 30,
+
+            "anchor":
+            {
+                "x": 0.5,
+                "y": 0.5
+            }
+        }
+    }
+}
