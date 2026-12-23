@@ -55,7 +55,8 @@
         "vnt-dialog",
         "vnt-save",
         "vnt-history",
-        "vnt-settings"
+        "vnt-settings",
+        "vnt-confirm"
     ],
     "systems": [
         "motion",

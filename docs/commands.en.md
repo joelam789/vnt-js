@@ -590,7 +590,7 @@ Defaults: `Verdana`, 16, `#ffffff`, text position `35 45` (relative to the dialo
 
 ### Save/load screen
 
-There are 5 pages of 4 slots, 20 save slots in all. Turn pages with the ⯅ and ⯆ buttons to the right of the title.
+There are 5 pages of 4 slots, 20 save slots in all. Turn pages with the ⯅ and ⯆ buttons to the right of the title. Saving into a slot that already has a record asks before overwriting it, and `QSave` reports when it is done. That popup is the `vnt-confirm` sub-scene, which must be listed in `scene.scenes` in `txt/config.json`.
 
 `QSave` and `QLoad` under the dialog box save and load at once, without opening a window. There is a single quick save (record 21); each one replaces the last, and it is not listed on the save/load screen.
 

@@ -1,0 +1,27 @@
+{
+	"active": true,
+	"script": false,
+	"template": "vnt-text",
+
+	"components":
+	{
+		"text":
+		{
+			"content": "No",
+			"style":
+			{
+				"fontSize": 20,
+				"fill": "#6B4423"
+			}
+		},
+
+		"display":
+		{
+			"parent": "vnt-confirm-no1",
+			"layer": "ui4",
+			"x": 60,
+			"y": 25,
+			"anchor": { "x": 0.5, "y": 0.5 }
+		}
+	}
+}

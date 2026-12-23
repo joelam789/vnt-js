@@ -148,6 +148,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.uiRestoreTime = 0;
 		this.holdon = false;
 		this.scene = scene;
+		this.closeConfirm();
 		this.gamepad = scene.systems["gamepad"];
 		this.keyboard = scene.systems["keyboard"];
 		this.vars = scene.components["vars"];
@@ -390,6 +391,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.savebox && this.savebox.active) return false;
 		if (this.histbox && this.histbox.active) return false;
 		if (this.settingsbox && this.settingsbox.active) return false;
+		if (this.isConfirmOpen()) return false;
 		if (this.isAnswering()) return false;
 		let vtrans: any = this.scene.systems["vtrans"];
 		if (vtrans && vtrans.isWorking && vtrans.isWorking()) return false;
@@ -418,7 +420,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	private updateUiHide(scene: OGE2D.Scene) {
 		if (this.uiHidden && (!scene || scene.paused || !this.isTalking() || this.isAnswering()
-			|| (this.savebox && this.savebox.active) || (this.histbox && this.histbox.active) || (this.settingsbox && this.settingsbox.active))) {
+			|| (this.savebox && this.savebox.active) || (this.histbox && this.histbox.active) || (this.settingsbox && this.settingsbox.active) || this.isConfirmOpen())) {
 			this.setUiHidden(false);
 		}
 		let hDown = !!(this.keyboard && this.keyboard.keys
@@ -435,7 +437,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			let vtrans: any = scene.systems ? scene.systems["vtrans"] : null;
 			let busy = !!(vtrans && vtrans.isWorking && vtrans.isWorking());
 			if (!busy) {
-				if (this.settingsbox && this.settingsbox.active) {
+				if (this.isConfirmOpen()) {
+					this.answerConfirm(false);
+				} else if (this.settingsbox && this.settingsbox.active) {
 					this.cancelSettings();
 				} else if (this.savebox && this.savebox.active) {
 					this.showSaveBox(false);
@@ -606,6 +610,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.savebox && this.savebox.active) return false;
 		if (this.histbox && this.histbox.active) return false;
 		if (this.settingsbox && this.settingsbox.active) return false;
+		if (this.isConfirmOpen()) return false;
 		let vtrans: any = this.scene.systems["vtrans"];
 		if (vtrans && vtrans.isWorking && vtrans.isWorking()) return false;
 		if (!this.isTalking()) return false;
@@ -878,7 +883,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			|| this.uiHidden
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
-			|| (this.settingsbox && this.settingsbox.active)
+			|| (this.settingsbox && this.settingsbox.active) || this.isConfirmOpen()
 			|| this.isAnswering()
 			|| (!this.getActivePlotName() && !this.pendingPlot)
 			|| (this.isTalking() && !this.canSkipCurrentLine());
@@ -993,7 +998,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			|| this.uiHidden
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
-			|| (this.settingsbox && this.settingsbox.active)
+			|| (this.settingsbox && this.settingsbox.active) || this.isConfirmOpen()
 			|| this.isAnswering()
 			|| (!this.getActivePlotName() && !this.pendingPlot);
 		let vtrans: any = scene ? scene.systems["vtrans"] : null;
@@ -1055,6 +1060,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.movieSkipBlocked = false;
 		if (this.replay) return;
 		if (this.settingsbox && this.settingsbox.active) return;
+		if (this.isConfirmOpen()) return;
 		if (this.uiHidden) {
 			this.setUiHidden(false);
 			return;
@@ -1449,6 +1455,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !oldOne) return;
 		if (!rollback) this.forgetRollback(); // a load starts a different story line
 		this.setUiHidden(false);
+		this.closeConfirm();
 		this.waitTimer = null;
 		this.cancelShake();
 		this.cancelFlash();
@@ -1787,6 +1794,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	// The 22nd is written by itself as each plot starts; "Continue" loads it.
 	private readonly autoSaveRecord = "vnt-save-item22";
 	private autoSavePending = false;
+	// what the popup's buttons do while it is open
+	private confirmActions: { yes: () => void, no: () => void } = null;
 
 	// "vnt-save-item6" for the second box of the second page
 	private saveRecordName(item: any): string {
@@ -2332,6 +2341,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !this.savebox || !this.getSnapshot()) return;
 		// not screenshot(): an open save form keeps the picture it was opened with
 		this.writeSaveRecord(this.quickSaveRecord, this.captureScreen());
+		this.showMessage("Quick save completed.");
 	}
 
 	quickLoad() {
@@ -2370,9 +2380,84 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		console.log("Loaded game from " + record);
 	}
 
+	// The OK button of the save/load form.
 	runSaveLoad() {
 		if (this.loadsave) this.loadFromItem();
-		else this.saveToItem();
+		else {
+			let record = this.saveitem ? this.saveRecordName(this.saveitem) : "";
+			if (record && localStorage.getItem(this.getDataNamePrefix() + record + "-plot")) {
+				let number = record.replace("vnt-save-item", "");
+				// "No" goes back to the form, to pick another slot
+				this.showConfirm(`Overwrite the game saved in No.${number}?`, () => {
+					this.saveToItem();
+					this.showSaveBox(false);
+				});
+				return;
+			}
+			this.saveToItem();
+		}
+		this.showSaveBox(false);
+	}
+
+	// The system popup: one message with an OK button,
+	showMessage(message: string, onClose?: () => void) {
+		this.openConfirm(message, false, onClose, onClose);
+	}
+
+	// or a question with Yes and No.
+	showConfirm(message: string, onYes: () => void, onNo?: () => void) {
+		this.openConfirm(message, true, onYes, onNo);
+	}
+
+	isConfirmOpen(): boolean {
+		return !!this.confirmActions;
+	}
+
+	answerConfirm(yes: boolean) {
+		let actions = this.confirmActions;
+		this.closeConfirm();
+		let action = actions ? (yes ? actions.yes : actions.no) : null;
+		if (action) action();
+	}
+
+	private closeConfirm() {
+		this.confirmActions = null;
+		let shade = this.scene ? this.scene.spr("vnt-confirm-shade1") : null;
+		if (shade) shade.active = false;
+		this.setSavePreviewVisible(true);
+	}
+
+	private openConfirm(message: string, question: boolean, yes: () => void, no: () => void) {
+		if (!this.scene) return;
+		let shade = this.scene.spr("vnt-confirm-shade1");
+		let box = this.scene.spr("vnt-confirm-box1");
+		let text = this.scene.spr("vnt-confirm-message1");
+		if (!shade || !box || !text) {
+			// a game without the popup goes on as if the player had agreed
+			if (yes) yes();
+			return;
+		}
+		this.setUiHidden(false);
+		this.stopSkip();
+		this.stopAuto();
+		this.scene.spr("vnt-confirm-yes1").active = question;
+		this.scene.spr("vnt-confirm-no1").active = question;
+		this.scene.spr("vnt-confirm-ok1").active = !question;
+		text.get("display").object.text = message;
+		this.centerPopup(box);
+		shade.active = true;
+		// last child: over whatever was opened before, both on screen and for clicks
+		let obj = shade.get("display").object;
+		if (obj.parent) obj.parent.addChild(obj);
+		this.confirmActions = { yes: yes, no: no };
+		this.setSavePreviewVisible(false);
+	}
+
+	// The save form's thumbnail is an HTML element over the game canvas, so it
+	// would cover the popup.
+	private setSavePreviewVisible(visible: boolean) {
+		let preview = document.getElementById("temp-canvas");
+		if (preview) preview.style.visibility = visible ? "" : "hidden";
 	}
 
 	buildHistoryPages(textSpr: OGE2D.Sprite, textObj: any, fullText: string): Array<string> {
@@ -3466,7 +3551,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (scene.paused
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
-			|| (this.settingsbox && this.settingsbox.active)) {
+			|| (this.settingsbox && this.settingsbox.active) || this.isConfirmOpen()) {
 			return;
 		}
 		if (this.canSkipWait(spr)) {
@@ -3533,7 +3618,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (scene.paused
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
-			|| (this.settingsbox && this.settingsbox.active)) {
+			|| (this.settingsbox && this.settingsbox.active) || this.isConfirmOpen()) {
 			s.target.x = s.origX;
 			s.target.y = s.origY;
 			return;
@@ -3664,7 +3749,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (scene.paused
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
-			|| (this.settingsbox && this.settingsbox.active)) {
+			|| (this.settingsbox && this.settingsbox.active) || this.isConfirmOpen()) {
 			this.flashOverlay.visible = false;
 			return;
 		}
@@ -3928,7 +4013,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let blocked = !scene || scene.paused
 			|| (this.savebox && this.savebox.active)
 			|| (this.histbox && this.histbox.active)
-			|| (this.settingsbox && this.settingsbox.active);
+			|| (this.settingsbox && this.settingsbox.active) || this.isConfirmOpen();
 		if (blocked) {
 			if (!state.paused && clip.pause) {
 				clip.pause();
@@ -4174,6 +4259,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let walking = false;
 		let talking = this.isTalking();
 		//console.log(act, talking);
+		if (this.isConfirmOpen()) return;
 
 		if (talking && !this.holdon) {
 			if (this.isAnswering() && false) {

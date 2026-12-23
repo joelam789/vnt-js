@@ -1,0 +1,6 @@
+{
+	"script": false,
+	"sprites": ["vnt-confirm-shade1", "vnt-confirm-box1", "vnt-confirm-message1",
+				"vnt-confirm-yes1", "vnt-confirm-yes-text1", "vnt-confirm-no1", "vnt-confirm-no-text1",
+				"vnt-confirm-ok1", "vnt-confirm-ok-text1"]
+}

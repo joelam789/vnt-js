@@ -1,0 +1,30 @@
+{
+	"active": true,
+	"script": false,
+	"template": "vnt-text",
+
+	"components":
+	{
+		"text":
+		{
+			"content": " ",
+			"style":
+			{
+				"fontSize": 20,
+				"fill": "#6B4423",
+				"align": "center",
+				"wordWrap": true,
+				"wordWrapWidth": 420
+			}
+		},
+
+		"display":
+		{
+			"parent": "vnt-confirm-box1",
+			"layer": "ui4",
+			"x": 230,
+			"y": 72,
+			"anchor": { "x": 0.5, "y": 0.5 }
+		}
+	}
+}

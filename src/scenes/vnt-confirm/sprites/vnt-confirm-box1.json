@@ -1,0 +1,25 @@
+{
+	"active": true,
+	"script": false,
+	"template": "vnt-box",
+
+	"components":
+	{
+		"display":
+		{
+			"parent": "vnt-confirm-shade1",
+			"layer": "ui4",
+			"x": 410,
+			"y": 260,
+			"width": 460,
+			"height": 200
+		},
+
+		"mouse":
+		{
+			"enabled": true,
+			"shareable": false,
+			"actions": [""]
+		}
+	}
+}

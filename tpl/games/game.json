@@ -5,7 +5,7 @@
 		{
 			"move": "smooth",
 			"scale": "smooth",
-			"layers": ["bg", "img", "ui", "txt", "ui2", "ui3"]
+			"layers": ["bg", "img", "ui", "txt", "ui2", "ui3", "ui4", "ui5"]
 		},
 
 		"event":

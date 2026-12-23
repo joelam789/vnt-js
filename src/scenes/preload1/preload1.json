@@ -53,6 +53,7 @@
         "vnt-save",
         "vnt-history",
         "vnt-settings",
+        "vnt-confirm",
         "vnt-preload"
     ],
     "systems": [
