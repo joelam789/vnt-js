@@ -93,6 +93,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	// Snapshots of the plots already played, for rolling back into them.
 	private backlog: Array<any> = [];
 	movieSkipBlocked: boolean = false;
+	private saveHighlightColor: number = 0xffff66;
 	weatherState: { kind: string, count: number, speed: number, wind: number } = null;
 	snowFlakes: Array<{ spr: OGE2D.Sprite, baseX: number, phase: number, sway: number, spin: number, vy: number }> = [];
 	rainDrops: Array<{ spr: OGE2D.Sprite, vy: number }> = [];
@@ -100,6 +101,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	init(game: OGE2D.Game): boolean {
 		//this.clearSavedRecords();
 		this.profile = game.components.vnt;
+		// Read once here: loading a save replaces game.components.vnt with the saved copy.
+		this.saveHighlightColor = this.readSaveHighlightColor(this.profile && this.profile.saveHighlightColor);
 		this.readStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-read-lines";
 		this.loadReadRecords();
 		this.settingsStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-settings";
@@ -1395,7 +1398,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 					},
 					tint: this.getBaseTint(pixiSpr),
 					bright: this.getBright(pixiSpr),
-					blur: this.getBlur(pixiSpr)
+					blur: this.getBlur(pixiSpr),
+					gray: this.getGray(pixiSpr)
 				};
 				newOne.displays.push(display);
 				continue;
@@ -1552,6 +1556,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				this.setBaseTint(pixiSpr, typeof display.tint === "number" ? display.tint : 0xffffff);
 				this.setBright(pixiSpr, typeof display.bright === "number" ? display.bright : 1);
 				this.setBlur(pixiSpr, typeof display.blur === "number" ? display.blur : 0);
+				this.setGray(pixiSpr, typeof display.gray === "number" ? display.gray : 0);
 			}
 			if (spr) spr.active = display.active;
 			
@@ -1749,7 +1754,19 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	// colour yellow is invisible.
 	setSaveItemSelected(item: any, selected: boolean) {
 		let obj = item && item.get("display") ? item.get("display").object : null;
-		if (obj) obj.tint = selected ? 0xffff66 : 0xffffff;
+		if (obj) obj.tint = selected ? this.saveHighlightColor : 0xffffff;
+	}
+
+	// "saveHighlightColor" in txt/config.json
+	private readSaveHighlightColor(value: any): number {
+		let fallback = 0xffff66;
+		if (value === undefined || value === null || value === "") return fallback;
+		let text = String(value).trim().toLowerCase();
+		let isHex = /^(#|0x)([0-9a-f]{3}){1,2}$/.test(text);
+		let isName = /^(white|black|red|green|blue|yellow|cyan|magenta|orange|pink|purple|gold|crimson|gray|grey)$/.test(text);
+		if (isHex || isName) return this.parseFlashColor(text);
+		console.warn("vnt: unknown saveHighlightColor \"" + value + "\", using #ffff66");
+		return fallback;
 	}
 
 	// Save times are stored as ISO (UTC) strings and shown in local time.
@@ -2498,6 +2515,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			tint: this.getBaseTint(obj),
 			bright: this.getBright(obj),
 			blur: this.getBlur(obj),
+			gray: this.getGray(obj),
 			animation: track && track.animation && track.animation.name ? track.animation.name : "",
 			loop: track ? !!track.loop : true,
 			trackTime: track && typeof track.trackTime === "number" ? track.trackTime : 0,
@@ -2531,6 +2549,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.setBaseTint(obj, typeof display.tint === "number" ? display.tint : 0xffffff);
 		this.setBright(obj, typeof display.bright === "number" ? display.bright : 1);
 		this.setBlur(obj, typeof display.blur === "number" ? display.blur : 0);
+		this.setGray(obj, typeof display.gray === "number" ? display.gray : 0);
 		let skeleton = obj.skeleton;
 		if (skeleton && display.skeletonScale) {
 			if (typeof display.skeletonScale.x === "number") skeleton.scaleX = display.skeletonScale.x;
@@ -2705,6 +2724,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.setBaseTint(newObj, this.getBaseTint(oldObj));
 		this.setBright(newObj, this.getBright(oldObj));
 		this.setBlur(newObj, this.getBlur(oldObj));
+		this.setGray(newObj, this.getGray(oldObj));
 
 		if (oldName === newName || ms <= 0 || !tween || skip) {
 			tween && tween.get(oldObj);
@@ -2729,7 +2749,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !target) return null;
 		let spr = this.scene.spr(target);
 		if (!spr || !spr.template) return null;
-		if (spr.template !== "vnt-img" && spr.template !== "vnt-bg") return null;
+		if (spr.template !== "vnt-img" && spr.template !== "vnt-bg" && spr.template !== "vnt-spine") return null;
 		let obj = spr.get("display") ? spr.get("display").object : null;
 		return obj || null;
 	}
@@ -2753,7 +2773,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				tint: typeof obj.tint === "number" ? (obj.tint & 0xffffff) : 0xffffff,
 				bright: 1,
 				blur: 0,
-				filter: null
+				filter: null,
+				blurOn: false,
+				gray: 0,
+				grayFilter: null
 			};
 		}
 		return obj.__vntXf;
@@ -2813,15 +2836,48 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!st.filter) {
 			st.filter = new pixiNs.BlurFilter({ strength: 0, quality: 3 });
 		}
-		let filters = obj.filters;
-		let attached = false;
-		if (filters && filters.length) {
-			for (let i = 0; i < filters.length; i++) {
-				if (filters[i] === st.filter) attached = true;
-			}
-		}
-		if (!attached) obj.filters = [st.filter];
+		st.blurOn = true;
+		this.attachFilters(obj);
 		return st.filter;
+	}
+
+	// Grayscale and blur are both filters: this is the only place that sets obj.filters.
+	private attachFilters(obj: any) {
+		let st = this.xfState(obj);
+		let wanted: Array<any> = [];
+		if (st.gray > 0 && st.grayFilter) wanted.push(st.grayFilter);
+		if (st.blurOn && st.filter) wanted.push(st.filter);
+		let filters = obj.filters || [];
+		if (filters.length === wanted.length && wanted.every((filter, i) => filters[i] === filter)) return;
+		obj.filters = wanted;
+	}
+
+	private getGray(obj: any): number {
+		let st = obj && obj.__vntXf;
+		return st && typeof st.gray === "number" ? st.gray : 0;
+	}
+
+	// 0 keeps the colors, 1 is black and white.
+	setGray(obj: any, amount: number) {
+		if (!obj) return;
+		let st = this.xfState(obj);
+		let value = typeof amount === "number" && !isNaN(amount) ? Math.max(0, Math.min(1, amount)) : 0;
+		let pixiNs: any = (window as any).PIXI;
+		if (value > 0 && !st.grayFilter && pixiNs && pixiNs.ColorMatrixFilter) {
+			st.grayFilter = new pixiNs.ColorMatrixFilter();
+		}
+		st.gray = value;
+		if (value > 0 && st.grayFilter) {
+			// each channel moves from itself towards the brightness of the pixel
+			let r = 0.299 * value, g = 0.587 * value, b = 0.114 * value, k = 1 - value;
+			st.grayFilter.matrix = [
+				k + r, g, b, 0, 0,
+				r, k + g, b, 0, 0,
+				r, g, k + b, 0, 0,
+				0, 0, 0, 1, 0
+			];
+		}
+		this.attachFilters(obj);
 	}
 
 	setBlur(obj: any, strength: number) {
@@ -2833,7 +2889,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		st.blur = value;
 		if (value <= 0) {
 			if (st.filter) st.filter.strength = 0;
-			obj.filters = [];
+			st.blurOn = false;
+			this.attachFilters(obj);
 			return;
 		}
 		let filter = this.ensureBlurFilter(obj);
@@ -2846,7 +2903,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (target === "all") {
 			for (let spr of this.scene.spriteList) {
 				if (!spr.template || !spr.active) continue;
-				if (spr.template === "vnt-img" || (includeBg && spr.template === "vnt-bg")) {
+				if (spr.template === "vnt-img" || spr.template === "vnt-spine" || (includeBg && spr.template === "vnt-bg")) {
 					let obj = spr.get("display") ? spr.get("display").object : null;
 					if (obj) list.push({ spr: spr, obj: obj });
 				}
@@ -2993,11 +3050,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			return this.transformBright(plotspr, "all", 1, duration, easeName, shouldWait);
 		}
 		let focusSpr = this.scene.spr(target);
-		if (!focusSpr || focusSpr.template !== "vnt-img") return false;
+		if (!focusSpr || (focusSpr.template !== "vnt-img" && focusSpr.template !== "vnt-spine")) return false;
 		let pending = 0;
 		let jobs: Array<{ name: string, level: number }> = [];
 		for (let spr of this.scene.spriteList) {
-			if (spr.template !== "vnt-img" || !spr.active) continue;
+			if ((spr.template !== "vnt-img" && spr.template !== "vnt-spine") || !spr.active) continue;
 			jobs.push({ name: spr.name, level: spr.name === target ? 1 : dimLevel });
 		}
 		if (jobs.length <= 0) return false;
@@ -3059,6 +3116,35 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			let isSpeaker = isBoundTo(spr);
 			this.setBright(obj, !matched || isSpeaker ? 1 : 0.55);
 		}
+	}
+
+	transformGray(plotspr: any, target: string, amount: number, duration: number = 0, easeName: string = "", shouldWait: boolean = true): boolean {
+		let items = this.listTransformTargets(target, true);
+		if (items.length <= 0) return false;
+		let to = typeof amount === "number" && !isNaN(amount) ? Math.max(0, Math.min(1, amount)) : 1;
+		let tween: any = this.scene.sys("tween");
+		let skip = this.canSkipWait(plotspr);
+		let ms = Math.max(0, duration || 0);
+		if (ms <= 0 || !tween || skip) {
+			for (let item of items) this.setGray(item.obj, to);
+			return false;
+		}
+		let ease = this.resolveEase(easeName);
+		let waiting = !!(shouldWait && plotspr && plotspr.plot);
+		let group = this.waitGroup(plotspr, items.length, waiting);
+		for (let item of items) {
+			let obj = item.obj;
+			let holder = { v: this.getGray(obj) };
+			let tw = tween.get(holder).to({ v: to }, ms, ease);
+			let onChange = () => this.setGray(obj, holder.v);
+			if (tw && typeof tw.on === "function") tw.on("change", onChange);
+			else if (tw && typeof tw.addEventListener === "function") tw.addEventListener("change", onChange);
+			tw.call(() => {
+				this.setGray(obj, to);
+				group.done();
+			});
+		}
+		return waiting;
 	}
 
 	transformBlur(plotspr: any, target: string, strength: number, duration: number = 0, easeName: string = "", shouldWait: boolean = true): boolean {
@@ -3343,7 +3429,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let named: any = {
 			white: 0xffffff, black: 0x000000, red: 0xff0000, green: 0x00ff00,
 			blue: 0x0000ff, yellow: 0xffff00, cyan: 0x00ffff, magenta: 0xff00ff,
-			orange: 0xff8800, pink: 0xff88cc, purple: 0x9933ff, gold: 0xffd700, crimson: 0xdc143c
+			orange: 0xff8800, pink: 0xff88cc, purple: 0x9933ff, gold: 0xffd700, crimson: 0xdc143c,
+			gray: 0x808080, grey: 0x808080
 		};
 		if (named[s] !== undefined) return named[s];
 		if (s.indexOf("#") === 0) s = s.substring(1);

@@ -132,6 +132,26 @@ exports.parse = function (content, ctx) {
         return ctx;
     }
 
+    if (op === "grayscale" || op === "greyscale") {
+        let amount = 1;
+        let tailStart = 0;
+        let first = rest.length > 0 ? rest[0].toLowerCase() : "";
+        if (first === "none" || first === "reset" || first === "off") {
+            amount = 0;
+            tailStart = 1;
+        } else if (first === "on") {
+            tailStart = 1;
+        } else if (first && isNum(first) && Number(first) <= 1) {
+            // a number up to 1 is the amount, a larger one is the time
+            amount = Number(first);
+            tailStart = 1;
+        }
+        let opt = readTail(rest.slice(tailStart), true);
+        let call = 'scene.sys("vnt").transformGray(sprite, ' + JSON.stringify(target) + ', ' + amount + ', ' + opt.duration + ', ' + JSON.stringify(opt.ease) + ', ' + (opt.shouldWait ? "true" : "false") + ')';
+        ctx.script += emitWait(call, opt.shouldWait);
+        return ctx;
+    }
+
     if (op === "blur") {
         if (rest.length <= 0) return ctx;
         let strength = 0;

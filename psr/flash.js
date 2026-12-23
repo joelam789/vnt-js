@@ -18,7 +18,9 @@ const NAMED_COLORS = {
     pink: "#ff88cc",
     purple: "#9933ff",
     gold: "#ffd700",
-    crimson: "#dc143c"
+    crimson: "#dc143c",
+    gray: "#808080",
+    grey: "#808080"
 };
 
 exports.parse = function (content, ctx) {

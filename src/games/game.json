@@ -26,6 +26,7 @@
             "voiceVolume": 1,
             "textSpeed": 50,
             "autoSpeed": 1,
+            "saveHighlightColor": "#ffff66",
             "flags": [
                 0,
                 0,

@@ -26,6 +26,8 @@ const ALIAS_SECTIONS = ["background", "image", "character", "style", "music", "s
 
 const PICTURES = ["image", "image-button"];
 const SPRITES = ["background", "image", "image-button"];
+const TRANSFORMABLE = SPRITES.concat("spine");
+const FOCUSABLE = PICTURES.concat("spine");
 
 function split(line) {
     return line.split(' ').filter(function (item) { return item.length > 0; });
@@ -460,7 +462,7 @@ exports.check = function (files, options) {
         function checkTransform(args, no, context) {
             let op = args.length > 0 ? args[0].toLowerCase() : "";
             let name = args.length > 1 ? args[1] : "";
-            const OPS = ["scale", "tint", "flip", "bright", "brightness", "focus", "blur"];
+            const OPS = ["scale", "tint", "flip", "bright", "brightness", "focus", "blur", "grayscale", "greyscale"];
             if (OPS.indexOf(op) < 0) {
                 report(no, "unknown transform \"" + op + "\" in " + context + " (use " + OPS.join(", ") + ")");
                 return;
@@ -469,10 +471,10 @@ exports.check = function (files, options) {
                 report(no, context + " " + op + " is missing its target, the line is ignored");
                 return;
             }
-            if ((op === "bright" || op === "brightness" || op === "blur") && name === "all") return;
+            if (["bright", "brightness", "blur", "grayscale", "greyscale"].indexOf(op) >= 0 && name === "all") return;
             if (op === "focus") {
-                if (["none", "off", "reset"].indexOf(name) < 0) need(no, PICTURES, name, context + " focus");
-            } else need(no, SPRITES, name, context + " " + op);
+                if (["none", "off", "reset"].indexOf(name) < 0) need(no, FOCUSABLE, name, context + " focus");
+            } else need(no, TRANSFORMABLE, name, context + " " + op);
         }
 
         function checkHeader(lines) {
