@@ -25,6 +25,21 @@ exports.readKeyValues = function (lines, startIdx, endIdx = -1, callback = null)
     return map;
 }
 
+// Value of a "## variable" / "## global" declaration: true, false, null, a number,
+// or a string wrapped in matching quotes. Returns undefined for anything else.
+exports.readValue = function (text) {
+    if (text === "true") return true;
+    if (text === "false") return false;
+    if (text === "null") return null;
+    let quote = text.charAt(0);
+    if (quote === '"' || quote === "'") {
+        if (text.length >= 2 && text.endsWith(quote)) return text.substring(1, text.length - 1);
+        return undefined;
+    }
+    let num = Number(text);
+    return Number.isFinite(num) ? num : undefined;
+}
+
 exports.finishScript = function (ctx, nextOne = null) {
     if (ctx.plot && ctx.subpath && ctx.script) {
         let endcode = "sprite.active = false;";

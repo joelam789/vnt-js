@@ -24,17 +24,9 @@ exports.parse = function (lines, ctx) {
     if (!existingVars) existingVars = {};
     let currentVars = {};
     nameMap.forEach((value, key) => {
-        if (value && value == "null") currentVars[key] = null;
-        else if (value) {
-            if ((value.startsWith('"') && value.endsWith('"'))
-                || (value.startsWith("'") && value.endsWith("'"))) {
-                currentVars[key] = value.substring(1, value.length - 1);
-            } else if (!isNaN(value)) {
-                currentVars[key] = parseFloat(value);
-            } else {
-                currentVars[key] = value.toString();
-            }
-        }
+        let parsed = ctx.vnts.readValue(value);
+        if (parsed === undefined) console.warn("global ignored, a string needs quotes:", key, "=", value);
+        else currentVars[key] = parsed;
     });
     mergeSimpleObject(existingVars, currentVars);
     ctx.game.components["vars"] = existingVars;

@@ -34,10 +34,16 @@ export class SceneDialogSpriteDialogBox1 {
             chatbox.custom.more = more;
             chatbox.custom.plot = plotspr.name;
 
+            let vntSys: any = plotspr.scene.sys("vnt");
+            // Fill in {variable} before anything displays, measures or records the text.
+            if (vntSys && vntSys.formatText) {
+                speaker = vntSys.formatText(speaker);
+                words = words.map((word) => vntSys.formatText(word));
+            }
+
             if (chatguy) chatguy.get("display").object.text = speaker ? speaker : "";
 
             // Record into scene.components.vnt.history.plot (who said what).
-            let vntSys: any = plotspr.scene.sys("vnt");
             if (vntSys && vntSys.isUiHidden && vntSys.isUiHidden()) {
                 vntSys.setUiHidden(false);
             }
@@ -210,6 +216,8 @@ export class SceneDialogSpriteDialogBox1 {
 
     answer(spr, options: Array<string>, gap = 80) {
         let answer1 = spr.scene.spr("vnt-answer-box1").code;
+        let vntSys: any = spr.scene.sys("vnt");
+        if (vntSys && vntSys.formatText) options = options.map((option) => vntSys.formatText(option));
         if (answer1) answer1.open(spr, options, gap);
     }
     

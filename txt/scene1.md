@@ -134,6 +134,8 @@ c2
 
 ### plot night-talk
 
+# set-var times = times + 1
+
 # show-bg bg3
 
 # weather snow
@@ -144,14 +146,14 @@ c2
 
 # transform flip miki2 on fade 300
 
-<!-- # check-var (times > 0) q1 q2 -->
+# check-var (times > 0) q1 q2
 
 ### plot q1
 
 # transform focus miki2
 
 c1
-Then guess what kind of books I like to read?
+Then guess what kind of books I like to read (times = {times})?
 
 # shake 15 600 both nowait
 
@@ -164,7 +166,7 @@ Guess again!
 
 ### plot try-to-guess no-savepoint
 
-## choice-and-branch a1 a2 a3 a4 a5
+## choice-and-branch a1 a2 a3(times > 1) a4 a5
 historical stories
 science fictions
 horror stories

@@ -792,6 +792,107 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		});
 	}
 
+	evalVarExpr(expr: string): boolean {
+		try {
+			let parser = new VarExprParser(expr || "", (name) => this.readVarValue(name));
+			return !!parser.parse();
+		} catch (err) {
+			console.warn("condition failed:", expr, err);
+			return false;
+		}
+	}
+
+	setVar(statement: string): boolean {
+		try {
+			let text = (statement || "").trim();
+			if (!text) return false;
+			let inc = text.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*(\+\+|--)$/);
+			if (inc) {
+				let current = Number(this.readVarValue(inc[1]));
+				if (isNaN(current)) current = 0;
+				this.writeVarValue(inc[1], inc[2] === "++" ? current + 1 : current - 1);
+				return true;
+			}
+			let compound = text.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=|\/=)(.*)$/);
+			if (compound) {
+				let target = compound[1];
+				let parser = new VarExprParser(compound[3], (varName) => this.readVarValue(varName));
+				let value = parser.parse();
+				if (value === undefined) throw new Error("unknown variable");
+				let current = this.readVarValue(target);
+				// A new or null variable starts as 0, or as "" when appending text.
+				if (current === undefined || current === null) current = typeof value === "string" ? "" : 0;
+				let op = compound[2];
+				let result = op === "+=" ? current + value
+					: op === "-=" ? current - value
+					: op === "*=" ? current * value
+					: current / value;
+				// Also rejects division by zero, which a save file could not store.
+				if (typeof result === "number" && !isFinite(result)) throw new Error("not a finite number");
+				this.writeVarValue(target, result);
+				return true;
+			}
+			let eq = text.indexOf("=");
+			if (eq <= 0) throw new Error("expected assignment");
+			let name = text.substring(0, eq).trim();
+			if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error("invalid variable name");
+			let expr = text.substring(eq + 1).trim();
+			if (!expr) throw new Error("expected value");
+			let parser = new VarExprParser(expr, (varName) => this.readVarValue(varName));
+			this.writeVarValue(name, parser.parse());
+			return true;
+		} catch (err) {
+			console.warn("set-var failed:", statement, err);
+			return false;
+		}
+	}
+
+	// "{name}" shows a variable, "{{" and "}}" show literal braces.
+	// Unknown names stay as written so a typo is visible on screen.
+	formatText(text: string): string {
+		if (!text || text.indexOf("{") < 0 && text.indexOf("}") < 0) return text;
+		return text.replace(/\{\{|\}\}|\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}/g, (match: string, name: string) => {
+			if (match === "{{") return "{";
+			if (match === "}}") return "}";
+			let value = this.readVarValue(name);
+			if (value === undefined) {
+				console.warn("unknown variable in text:", name);
+				return match;
+			}
+			return value === null ? "" : String(value);
+		});
+	}
+
+	private readVarValue(name: string): any {
+		let vars = this.scene && this.scene.components ? this.scene.components["vars"] : null;
+		if (vars && Object.prototype.hasOwnProperty.call(vars, name)) return vars[name];
+		let gvars = this.scene && this.scene.game && this.scene.game.components ? this.scene.game.components["vars"] : null;
+		if (gvars && Object.prototype.hasOwnProperty.call(gvars, name)) return gvars[name];
+		return undefined;
+	}
+
+	private writeVarValue(name: string, value: any) {
+		let vars = this.scene && this.scene.components ? this.scene.components["vars"] : null;
+		let gvars = this.scene && this.scene.game && this.scene.game.components ? this.scene.game.components["vars"] : null;
+		if (vars && Object.prototype.hasOwnProperty.call(vars, name)) {
+			vars[name] = value;
+			this.vars = vars;
+			return;
+		}
+		if (gvars && Object.prototype.hasOwnProperty.call(gvars, name)) {
+			gvars[name] = value;
+			return;
+		}
+		if (!vars && this.scene) {
+			this.scene.components["vars"] = {};
+			vars = this.scene.components["vars"];
+		}
+		if (vars) {
+			vars[name] = value;
+			this.vars = vars;
+		}
+	}
+
 	closeAllPlots() {
 		for (let spr of this.scene.spriteList) {
 			if (!spr.template) continue;
@@ -2514,15 +2615,18 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 		if (bound.length <= 0) return;
 		let matched = false;
-		for (let spr of bound) {
+		// The speaker arrives with variables filled in, so fill in the bound name too.
+		let isBoundTo = (spr: any) => {
 			let meta = spr.components["vnt"];
-			if (speaker && (speaker === meta.speakerName || speaker === meta.speaker || speaker === spr.name)) matched = true;
+			return !!speaker && (speaker === this.formatText(meta.speakerName) || speaker === meta.speaker || speaker === spr.name);
+		};
+		for (let spr of bound) {
+			if (isBoundTo(spr)) matched = true;
 		}
 		for (let spr of bound) {
-			let meta = spr.components["vnt"];
 			let obj = spr.get("display") ? spr.get("display").object : null;
 			if (!obj) continue;
-			let isSpeaker = !!(speaker && (speaker === meta.speakerName || speaker === meta.speaker || speaker === spr.name));
+			let isSpeaker = isBoundTo(spr);
 			this.setBright(obj, !matched || isSpeaker ? 1 : 0.55);
 		}
 	}
@@ -3444,5 +3548,172 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+}
+
+class VarExprParser {
+	private src: string;
+	private pos: number = 0;
+	private readVar: (name: string) => any;
+
+	constructor(src: string, readVar: (name: string) => any) {
+		this.src = src;
+		this.readVar = readVar;
+	}
+
+	parse(): any {
+		let value = this.parseOr();
+		this.skipSpace();
+		if (this.pos < this.src.length) throw new Error("unexpected token");
+		return value;
+	}
+
+	private parseOr(): any {
+		let left = this.parseAnd();
+		while (this.match("||")) {
+			let right = this.parseAnd();
+			left = !!left || !!right;
+		}
+		return left;
+	}
+
+	private parseAnd(): any {
+		let left = this.parseCmp();
+		while (this.match("&&")) {
+			let right = this.parseCmp();
+			left = !!left && !!right;
+		}
+		return left;
+	}
+
+	private parseCmp(): any {
+		let left = this.parseAdd();
+		let op = this.readCmpOp();
+		if (!op) return left;
+		let right = this.parseAdd();
+		if (op === ">") return left > right;
+		if (op === ">=") return left >= right;
+		if (op === "<") return left < right;
+		if (op === "<=") return left <= right;
+		if (op === "==" || op === "===") return left == right;
+		if (op === "!=" || op === "!==") return left != right;
+		return false;
+	}
+
+	private parseAdd(): any {
+		let left = this.parseMul();
+		while (true) {
+			if (this.match("+")) left = left + this.parseMul();
+			else if (this.isBinaryMinus()) {
+				this.pos++;
+				left = left - this.parseMul();
+			} else break;
+		}
+		return left;
+	}
+
+	private parseMul(): any {
+		let left = this.parseUnary();
+		while (true) {
+			if (this.match("*")) left = left * this.parseUnary();
+			else if (this.match("/")) left = left / this.parseUnary();
+			else break;
+		}
+		return left;
+	}
+
+	private parseUnary(): any {
+		if (this.match("!")) return !this.parseUnary();
+		if (this.match("-")) return -this.parseUnary();
+		return this.parsePrimary();
+	}
+
+	private isBinaryMinus(): boolean {
+		this.skipSpace();
+		return this.src.charAt(this.pos) === "-";
+	}
+
+	private parsePrimary(): any {
+		this.skipSpace();
+		if (this.match("(")) {
+			let value = this.parseOr();
+			if (!this.match(")")) throw new Error("missing )");
+			return value;
+		}
+		let ch = this.src.charAt(this.pos);
+		if (ch === '"' || ch === "'") return this.readString(ch);
+		if ((ch >= "0" && ch <= "9") || (ch === "-" && this.src.charAt(this.pos + 1) >= "0" && this.src.charAt(this.pos + 1) <= "9")) {
+			return this.readNumber();
+		}
+		let name = this.readName();
+		if (!name) throw new Error("expected value");
+		if (name === "true") return true;
+		if (name === "false") return false;
+		if (name === "null") return null;
+		return this.readVar(name);
+	}
+
+	private readCmpOp(): string {
+		this.skipSpace();
+		let ops = ["===", "!==", "==", "!=", ">=", "<=", ">", "<"];
+		for (let op of ops) {
+			if (this.src.startsWith(op, this.pos)) {
+				this.pos += op.length;
+				return op;
+			}
+		}
+		return "";
+	}
+
+	private readString(quote: string): string {
+		this.pos++;
+		let out = "";
+		while (this.pos < this.src.length) {
+			let ch = this.src.charAt(this.pos++);
+			if (ch === quote) return out;
+			if (ch === "\\" && this.pos < this.src.length) out += this.src.charAt(this.pos++);
+			else out += ch;
+		}
+		throw new Error("unterminated string");
+	}
+
+	private readNumber(): number {
+		let start = this.pos;
+		if (this.src.charAt(this.pos) === "-") this.pos++;
+		while (this.pos < this.src.length && this.src.charAt(this.pos) >= "0" && this.src.charAt(this.pos) <= "9") this.pos++;
+		if (this.src.charAt(this.pos) === ".") {
+			this.pos++;
+			while (this.pos < this.src.length && this.src.charAt(this.pos) >= "0" && this.src.charAt(this.pos) <= "9") this.pos++;
+		}
+		return Number(this.src.substring(start, this.pos));
+	}
+
+	private readName(): string {
+		this.skipSpace();
+		let start = this.pos;
+		let ch = this.src.charAt(this.pos);
+		if (!this.isNameStart(ch)) return "";
+		this.pos++;
+		while (this.pos < this.src.length && this.isNamePart(this.src.charAt(this.pos))) this.pos++;
+		return this.src.substring(start, this.pos);
+	}
+
+	private match(token: string): boolean {
+		this.skipSpace();
+		if (!this.src.startsWith(token, this.pos)) return false;
+		this.pos += token.length;
+		return true;
+	}
+
+	private skipSpace() {
+		while (this.pos < this.src.length && /\s/.test(this.src.charAt(this.pos))) this.pos++;
+	}
+
+	private isNameStart(ch: string): boolean {
+		return (ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z") || ch === "_";
+	}
+
+	private isNamePart(ch: string): boolean {
+		return this.isNameStart(ch) || (ch >= "0" && ch <= "9");
+	}
 }
 
