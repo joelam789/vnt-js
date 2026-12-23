@@ -593,12 +593,6 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		// Restoring hands these objects to the running game, so work on a copy.
 		let target: any = JSON.parse(JSON.stringify(source));
 		target.position.lines.length = count;
-		// Settings belong to the player, not to the story: keep the present ones.
-		let profile: any = this.scene.game.components["vnt"];
-		let keys = ["bgmVolume", "soundVolume", "voiceVolume", "textSpeed", "autoSpeed", "skipUnread"];
-		for (let key of keys) {
-			if (target.gvnt && profile && profile[key] !== undefined) target.gvnt[key] = profile[key];
-		}
 		this.freezeFrame();
 		this.restoreSnapshot(target, true);
 		return true;
@@ -1531,6 +1525,12 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.ensureHistory();
 		}
 		if (oldOne.gvnt) {
+			// Settings belong to the player, not to the story: keep the present ones.
+			let present: any = this.scene.game.components["vnt"];
+			let settings = ["bgmVolume", "soundVolume", "voiceVolume", "textSpeed", "autoSpeed", "skipUnread"];
+			for (let key of settings) {
+				if (present && present[key] !== undefined) oldOne.gvnt[key] = present[key];
+			}
 			this.scene.game.components["vnt"] = oldOne.gvnt;
 		}
 		if (oldOne.vars) {
