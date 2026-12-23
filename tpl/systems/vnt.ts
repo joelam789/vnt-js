@@ -1234,6 +1234,19 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	// The built-in popup windows stay in the middle of the screen at any game
+	// size, and shrink to fit a screen that is smaller than they are.
+	private centerPopup(box: any) {
+		let display: any = box && box.get ? box.get("display") : null;
+		let obj = display ? display.object : null;
+		let game: any = this.scene ? this.scene.game : null;
+		if (!obj || !game || !display.width || !display.height) return;
+		let scale = Math.min(1, game.width / display.width, game.height / display.height);
+		obj.scale.set(scale);
+		obj.x = Math.round((game.width - display.width * scale) / 2);
+		obj.y = Math.round((game.height - display.height * scale) / 2);
+	}
+
 	setToCenter(...sprs) {
 		if (!this.scene) return;
 		for (let spr of sprs) {
@@ -1291,12 +1304,15 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let game: any = this.scene ? this.scene.game : null;
 		if (!preview || !canvas || !game) return;
 		let width = game.width * 3 / 8, height = game.height * 3 / 8;
-		// Position in game pixels: centred on the preview frame of the save form.
+		// Position in game pixels: fitted into the preview frame of the save form.
 		let x = 250, y = 140;
 		let frame = this.scene.spr("vnt-save-pv-screen1");
 		let frameObj: any = frame && frame.get("display") ? frame.get("display").object : null;
 		if (frameObj) {
 			let bounds = frameObj.getBounds();
+			let fit = Math.min(bounds.width / game.width, bounds.height / game.height) * 0.96;
+			width = game.width * fit;
+			height = game.height * fit;
 			x = bounds.x + (bounds.width - width) / 2;
 			y = bounds.y + (bounds.height - height) / 2;
 		}
@@ -1800,6 +1816,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			if (title) title.get("display").object.text = this.loadsave ? "Load Game" : "Save Game";
 		}
 		this.saveitem = null;
+		if (visible) this.centerPopup(this.savebox);
 		if (this.savebox) this.savebox.active = visible;
 		let oldOne = document.getElementById("temp-canvas");
 		if (oldOne) document.getElementById("game").removeChild(oldOne);
@@ -1830,6 +1847,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.histPage = -1;
 			this.histTextCache = "";
 			this.historyNextPage(0);
+			this.centerPopup(this.histbox);
 		}
 		if (this.histbox) this.histbox.active = visible;
 	}
@@ -2082,6 +2100,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				fullscreen: this.isFullscreen()
 			};
 			this.refreshSettingsUI();
+			this.centerPopup(this.settingsbox);
 		}
 		this.settingsbox.active = visible;
 	}
