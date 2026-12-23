@@ -568,6 +568,7 @@ finish = finish-preloading
 | `# hide-dialog` | 隱藏對話框、說話者名稱和下方按鈕，只顯示文字 |
 | `# show-dialog` | 恢復對話框 |
 | `# show-load-games` | 打開讀檔畫面 |
+| `# continue-game` | 讀取自動存檔 (用於標題畫面的 `Continue` 按鈕) |
 | `# show-settings` | 打開設定畫面 |
 | <a id="close-preload"></a>`# close-preload` | 關閉載入畫面 |
 | `# run-macro <macro>` | 執行 [macro](#macro) |
@@ -590,6 +591,10 @@ finish = finish-preloading
 ### 存讀檔畫面
 
 共有 5 頁，每頁 4 格，合計 20 個存檔位置。用標題右邊的 ⯅、⯆ 按鈕翻頁。
+
+對話框下方的 `QSave` 和 `QLoad` 是快速存檔和快速讀檔，按下後直接執行，不打開視窗。快速存檔只有一個位置 (第 21 筆)，每次覆蓋上一次，不會列在存讀檔畫面中。
+
+每個新的 plot 顯示第一句台詞或第一組選項時，會自動存檔一次 (第 22 筆)，每次覆蓋上一次，同樣不列在存讀檔畫面中。只執行指令、沒有台詞的 plot (例如標題選單) 和 `no-save` 的 plot 不會觸發。`# continue-game` 直接讀取這筆記錄；還沒有記錄時沒有反應。在按鈕定義中加上 `requires = auto-save`，沒有自動存檔時該按鈕會顯示為灰色。
 
 ### 存讀檔畫面的高亮顏色
 

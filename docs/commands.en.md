@@ -568,6 +568,7 @@ Weather lasts until `weather off` (or `none`, `stop`) and is not carried to anot
 | `# hide-dialog` | Hide the dialog box, speaker name and its buttons, leaving only the text |
 | `# show-dialog` | Bring the dialog box back |
 | `# show-load-games` | Open the load screen |
+| `# continue-game` | Load the auto save (for a `Continue` button on the title screen) |
 | `# show-settings` | Open the settings screen |
 | <a id="close-preload"></a>`# close-preload` | Close the loading screen |
 | `# run-macro <macro>` | Run a [macro](#macro) |
@@ -590,6 +591,10 @@ Defaults: `Verdana`, 16, `#ffffff`, text position `35 45` (relative to the dialo
 ### Save/load screen
 
 There are 5 pages of 4 slots, 20 save slots in all. Turn pages with the ⯅ and ⯆ buttons to the right of the title.
+
+`QSave` and `QLoad` under the dialog box save and load at once, without opening a window. There is a single quick save (record 21); each one replaces the last, and it is not listed on the save/load screen.
+
+The game also saves by itself (record 22) when a new plot shows its first line or first set of choices, replacing the previous auto save. Plots that only run commands, such as a title menu, and `no-save` plots do not trigger it. `# continue-game` loads this record, and does nothing if there is none yet. Add `requires = auto-save` to a button definition to gray it out while there is no auto save.
 
 ### Highlight color on the save/load screen
 

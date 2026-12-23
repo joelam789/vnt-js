@@ -60,6 +60,8 @@
     ],
     "sprites": [
         "bg1",
+        "btn4",
+        "btn4-text",
         "btn1",
         "btn1-text",
         "btn2",
@@ -68,6 +70,7 @@
         "btn3-text",
         "raptor",
         "show-main-title",
+        "continue-game",
         "load-old-ones",
         "open-settings",
         "start-new-game",

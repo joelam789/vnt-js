@@ -141,6 +141,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.plotLineIndex = -1;
 		this.currentLineRead = false;
 		this.pendingPlot = false;
+		this.autoSavePending = false;
 		this.uiHidden = false;
 		this.hideKeyDown = false;
 		this.escKeyDown = false;
@@ -551,6 +552,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	onDialogOpen(plotspr: any, words: Array<string> = [], more: boolean = false) {
 		// May end the replay, so this line is shown normally.
 		this.recordLine((words || []).join("\n"), more);
+		this.autoSave();
 		let key = this.getPlotKey(plotspr);
 		if (key !== this.currentPlotKey) {
 			this.currentPlotKey = key;
@@ -565,6 +567,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	onAnswerOpen(options: Array<string>) {
 		this.recordLine((options || []).join("\n"), false);
+		this.autoSave();
 	}
 
 	onAnswerSelected(choice: number) {
@@ -1326,11 +1329,16 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	screenshot() {
 
-        let spr = this.savebox;
-
         let oldOne = document.getElementById("temp-canvas");
         if (oldOne) document.getElementById("game").removeChild(oldOne);
 
+		localStorage.setItem(this.getDataNamePrefix() + "current-screenshot", this.captureScreen());
+
+    }
+
+	// The game screen as a thumbnail, in a data URL.
+	private captureScreen(): string {
+		let spr = this.savebox;
         let pixi = spr.game.get("display").pixi;
         let gamew = spr.game.get("display").width;
 		let gameh = spr.game.get("display").height;
@@ -1346,10 +1354,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
                         gamew, gameh, 0, 0, canv.width, canv.height);
 		
 		// localStorage holds about 5 MB: at full quality 20 save slots would not fit
-		let imgData = canv.toDataURL("image/jpeg", 0.85);
-		localStorage.setItem(this.getDataNamePrefix() + "current-screenshot", imgData);
-
-    }
+		return canv.toDataURL("image/jpeg", 0.85);
+	}
 
 	snapshot() {
 		// The replayed plot takes one snapshot as it starts. A second one means
@@ -1429,6 +1435,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			
 		}
 		this.scene.game.components["snapshot"] = newOne;
+		this.autoSavePending = !this.replay; // a replayed plot is not a new one
 		return newOne;
 	}
 
@@ -1457,6 +1464,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.stopAuto();
 		this.holdon = false;
 		this.pendingPlot = false;
+		this.autoSavePending = false;
 		this.currentPlotKey = "";
 		this.plotLineIndex = -1;
 		this.currentLineRead = false;
@@ -1601,7 +1609,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	private dialogButtonNames(): string[] {
-		return ["vnt-button-save1", "vnt-button-load1", "vnt-button-settings1", "vnt-button-history1", "vnt-button-skip1", "vnt-button-auto1", "vnt-button-hide1", "vnt-button-back1"];
+		return ["vnt-button-save1", "vnt-button-load1", "vnt-button-settings1", "vnt-button-history1", "vnt-button-skip1", "vnt-button-auto1", "vnt-button-hide1", "vnt-button-back1", "vnt-button-qsave1", "vnt-button-qload1"];
 	}
 
 	private blankPanelTexture(): any {
@@ -1733,6 +1741,18 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let text = this.scene.spr(name + "-text");
 		if (button) button.active = true;
 		if (text) text.active = true;
+		if (button) this.applyButtonRequirement(button);
+	}
+
+	// "requires = auto-save" on a button grays it out while there is nothing to load.
+	// The click needs no guard: loading a missing record does nothing.
+	private applyButtonRequirement(button: any) {
+		let needs = button.components["vnt"];
+		let obj = button.get("display") ? button.get("display").object : null;
+		if (!needs || needs.requires !== "auto-save" || !obj) return;
+		let available = !!localStorage.getItem(this.getDataNamePrefix() + this.autoSaveRecord + "-plot");
+		this.setGray(obj, available ? 0 : 1); // the text is a child of the box
+		obj.alpha = available ? 1.0 : 0.5;
 	}
 
 	hideDialog() {
@@ -1762,6 +1782,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	private readonly saveSlotsPerPage = 4;
 	private readonly savePageCount = 5;
 	private savePage = 0;
+	// The 21st record belongs to QSave / QLoad; the form does not list it.
+	private readonly quickSaveRecord = "vnt-save-item21";
+	// The 22nd is written by itself as each plot starts; "Continue" loads it.
+	private readonly autoSaveRecord = "vnt-save-item22";
+	private autoSavePending = false;
 
 	// "vnt-save-item6" for the second box of the second page
 	private saveRecordName(item: any): string {
@@ -1805,6 +1830,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			localStorage.setItem(prefix + "-screenshot", "");
 			localStorage.setItem(prefix + "-datetime", "");
 			localStorage.setItem(prefix + "-plot", "");
+		}
+		for (let record of [this.quickSaveRecord, this.autoSaveRecord]) {
+			for (let part of ["-screenshot", "-datetime", "-plot"]) {
+				localStorage.setItem(this.getDataNamePrefix() + record + part, "");
+			}
 		}
 	}
 
@@ -2265,31 +2295,79 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	private writeSaveRecord(record: string, imgData: string) {
+		let prefix = this.getDataNamePrefix();
+		localStorage.setItem(prefix + record + "-screenshot", imgData);
+		localStorage.setItem(prefix + record + "-plot", JSON.stringify(this.getSnapshot()));
+		localStorage.setItem(prefix + record + "-datetime", new Date().toISOString());
+		console.log("Saved game to " + record);
+	}
+
+	private readSaveRecord(record: string): any {
+		let plotData = record ? localStorage.getItem(this.getDataNamePrefix() + record + "-plot") : null;
+		return plotData ? JSON.parse(plotData) : null;
+	}
+
 	saveToItem() {
-		let nowdt = new Date();
 		let item = this.saveitem;
 		if (item) {
-			let prefix = this.getDataNamePrefix();
-			let imgData = localStorage.getItem(prefix + "current-screenshot");
-			let record = this.saveRecordName(item);
-			localStorage.setItem(prefix + record + "-screenshot", imgData);
-			localStorage.setItem(prefix + record + "-plot", JSON.stringify(this.getSnapshot()));
-			localStorage.setItem(prefix + record + "-datetime", nowdt.toISOString());
-			console.log("Saved game to " + record);
+			let imgData = localStorage.getItem(this.getDataNamePrefix() + "current-screenshot");
+			this.writeSaveRecord(this.saveRecordName(item), imgData);
 		}
 	}
 
 	loadFromItem() {
 		let item = this.saveitem;
 		let record = item ? this.saveRecordName(item) : "";
-		let plotData = record ? localStorage.getItem(this.getDataNamePrefix() + record + "-plot") : null;
-		let plotState = plotData ? JSON.parse(plotData) : null;
+		let plotState = this.readSaveRecord(record);
 		if (plotState) {
 			this.restoreSnapshot(plotState);
 			console.log("Loaded game from " + record);
 		} else {
 			console.log("No game record loaded");
 		}
+	}
+
+	quickSave() {
+		if (!this.scene || !this.savebox || !this.getSnapshot()) return;
+		// not screenshot(): an open save form keeps the picture it was opened with
+		this.writeSaveRecord(this.quickSaveRecord, this.captureScreen());
+	}
+
+	quickLoad() {
+		this.loadAtOnce(this.quickSaveRecord);
+	}
+
+	continueGame() {
+		this.loadAtOnce(this.autoSaveRecord);
+	}
+
+	// Saves a new plot once it has something to show. Plots that only run commands,
+	// like the title menu's, must not replace the story's record.
+	private autoSave() {
+		if (!this.autoSavePending) return;
+		this.autoSavePending = false;
+		if (!this.savebox) return;
+		try {
+			this.writeSaveRecord(this.autoSaveRecord, this.captureScreen());
+		} catch (err) {
+			console.warn("auto save failed:", err); // the story goes on
+		}
+	}
+
+	// Loads a record without going through the load form.
+	private loadAtOnce(record: string) {
+		if (!this.scene) return;
+		let plotState = this.readSaveRecord(record);
+		if (!plotState) {
+			console.log("No game record in " + record);
+			return;
+		}
+		if (this.savebox && this.savebox.active) this.showSaveBox(false);
+		if (this.histbox && this.histbox.active) this.showHistoryBox(false);
+		if (this.settingsbox && this.settingsbox.active) this.cancelSettings();
+		this.restoreSnapshot(plotState);
+		console.log("Loaded game from " + record);
 	}
 
 	runSaveLoad() {

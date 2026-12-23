@@ -1,11 +1,11 @@
-﻿
+
 const fs = require("fs");
 const del = require('del');
 const beautify = require('js-beautify');
 
 const version = "0.0.1";
 
-function genJson(ctx, spr, tpls, rect, text = "", click = "") {
+function genJson(ctx, spr, tpls, rect, text = "", click = "", requires = "") {
     if (spr && tpls && tpls.length > 0 
         && ctx.subpath && ctx.setting) {
         let jsonobj = {
@@ -33,6 +33,7 @@ function genJson(ctx, spr, tpls, rect, text = "", click = "") {
                 }
             }
         };
+        if (requires) jsonobj.components.vnt = { requires: requires };
         let jsonstr = JSON.stringify(jsonobj, null, 4);
         let jsonfile = ctx.subpath + "/" + spr + ".json";
         fs.writeFileSync(jsonfile, jsonstr, 'utf8');
@@ -133,7 +134,9 @@ exports.parse = function (content, ctx) {
         click = values.get("click").trim();
     }
 
-    ctx = genJson(ctx, spr, tpls, rect, text, click);
+    let requires = values.has("requires") ? values.get("requires").trim() : "";
+
+    ctx = genJson(ctx, spr, tpls, rect, text, click, requires);
     ctx = genScript(ctx, spr, click);
 
     return ctx;

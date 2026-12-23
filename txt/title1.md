@@ -10,9 +10,16 @@ text = New Start
 click = start-new-game
 -->
 
-## button btn1
+## button btn4
 tpl = vnt-my-box vnt-my-text
 rect = 865 270 180 60
+text = Continue
+click = continue-game
+requires = auto-save
+
+## button btn1
+tpl = vnt-my-box vnt-my-text
+rect = 865 180 180 60
 text = Start New Game
 click = start-new-game
 
@@ -42,7 +49,13 @@ scale = 0.5 0.5
 
 # show-spine raptor roar 530 500
 
-# show-btn btn1 btn2 btn3
+# show-btn btn4 btn1 btn2 btn3
+
+# jump common-end
+
+### plot continue-game no-save
+
+# continue-game
 
 # jump common-end
 
