@@ -21,12 +21,8 @@ exports.parse = function (content, ctx) {
         code += 'let btns = [';
         for (let btn of btns) code += '"' + btn + '",';
         code += '];';
-        code += 'for (let btn of btns) {';
-        code += 'let btnSpr = scene.spr(btn);';
-        code += 'let txtSpr = scene.spr(btn + "-text");';
-        code += 'if (btnSpr) btnSpr.active = true;';
-        code += 'if (txtSpr) txtSpr.active = true;';
-        code += '}}';
+        code += 'scene.sys("vnt").showButtons(btns);';
+        code += '}';
 
         ctx.script += code;
     }

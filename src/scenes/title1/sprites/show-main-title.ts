@@ -8,12 +8,7 @@ export class GamePlot {
         if (scene.sys("vnt").showSpine(sprite, "raptor", 530, 500, "", 0, 530, "", "roar")) yield sprite.plot.wait("vnt-fx");
         if (true) {
             let btns = ["btn1", "btn2", "btn3", ];
-            for (let btn of btns) {
-                let btnSpr = scene.spr(btn);
-                let txtSpr = scene.spr(btn + "-text");
-                if (btnSpr) btnSpr.active = true;
-                if (txtSpr) txtSpr.active = true;
-            }
+            scene.sys("vnt").showButtons(btns);
         }
         sprite.active = false;
         scene.sys("vnt").openPlot("common-end");

@@ -1,6 +1,4 @@
 {
-    "script": true,
-
     "components":
     {
         "text":
@@ -24,12 +22,7 @@
 			"enabled": true,
 			"shareable": true,
 			"actions": [""]
-		},
-
-		"event":
-        {
-            "onActivate": "onActivate"
-        }
+		}
 
     }
 

@@ -81,9 +81,17 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		choiceCount: number,
 		snapshots: number,
 		idle: number,
-		voice: string
+		voice: string,
+		rollback: boolean,
+		reached: boolean,
+		settle: number,
+		bgm: string,
+		bgmFade: number
 	} = null;
 	private replayCover: any = null;
+	private frozenCover: any = null;
+	// Snapshots of the plots already played, for rolling back into them.
+	private backlog: Array<any> = [];
 	movieSkipBlocked: boolean = false;
 	weatherState: { kind: string, count: number, speed: number, wind: number } = null;
 	snowFlakes: Array<{ spr: OGE2D.Sprite, baseX: number, phase: number, sway: number, spin: number, vy: number }> = [];
@@ -98,6 +106,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.loadSettings();
 		this.bindContextMenu(game);
 		this.bindMovieUnlockGesture();
+		this.bindRollbackInput(game);
 		this.fitCanvas(game);
 		console.log("vnt system is loaded successfully");
 		return true;
@@ -145,6 +154,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			if (this.vnt.history && this.vnt.history.box) this.histbox = scene.sprites[this.vnt.history.box];
 			if (this.vnt.settingsbox) this.settingsbox = scene.sprites[this.vnt.settingsbox];
 			//if (this.vnt.loadbox) this.loadbox = scene.sprites[this.vnt.loadbox];
+			this.vnt.buttons = []; // the scene starts with its buttons hidden
 			console.log(this.vnt.history ? this.vnt.history.box : undefined);
 			console.log(this.histbox);
 			if (!this.vnt.times) this.vnt.times = 1;
@@ -164,6 +174,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.snowFlakes = [];
 		this.rainDrops = [];
 		this.hideWeather();
+		// Back on the title screen, the story played so far is over.
+		if (scene.name === "title1") this.forgetRollback();
 	}
 
 	// Called by the engine when any sprite becomes active.
@@ -557,8 +569,91 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (position) position.choices.push(choice);
 	}
 
+	// Step back to the previous line the player stopped at. It is a load of a
+	// plot's snapshot with fewer lines to replay: the current plot's, or at its
+	// first line, the last line of the plot before.
+	rollback(): boolean {
+		if (!this.canRollback()) return false;
+		let source: any = this.getSnapshot();
+		let count = this.rollbackLineCount(source.position);
+		if (count <= 0) {
+			source = this.backlog.pop();
+			count = source.position.lines.length;
+		}
+		// Restoring hands these objects to the running game, so work on a copy.
+		let target: any = JSON.parse(JSON.stringify(source));
+		target.position.lines.length = count;
+		// Settings belong to the player, not to the story: keep the present ones.
+		let profile: any = this.scene.game.components["vnt"];
+		let keys = ["bgmVolume", "soundVolume", "voiceVolume", "textSpeed", "autoSpeed", "skipUnread"];
+		for (let key of keys) {
+			if (target.gvnt && profile && profile[key] !== undefined) target.gvnt[key] = profile[key];
+		}
+		this.freezeFrame();
+		this.restoreSnapshot(target, true);
+		return true;
+	}
+
+	canRollback(): boolean {
+		if (!this.scene || this.scene.paused || this.replay || this.uiHidden || this.movieState) return false;
+		if (this.profile && this.profile.controllable === false) return false;
+		if (this.savebox && this.savebox.active) return false;
+		if (this.histbox && this.histbox.active) return false;
+		if (this.settingsbox && this.settingsbox.active) return false;
+		let vtrans: any = this.scene.systems["vtrans"];
+		if (vtrans && vtrans.isWorking && vtrans.isWorking()) return false;
+		if (!this.isTalking()) return false;
+		let snapshot: any = this.getSnapshot();
+		if (!snapshot || snapshot.scene !== this.scene.name) return false;
+		if (!snapshot.plot || !this.scene.spr(snapshot.plot)) return false;
+		if (this.rollbackLineCount(snapshot.position) > 0) return true;
+		let previous = this.backlog[this.backlog.length - 1];
+		return !!(previous && previous.plot);
+	}
+
+	private forgetRollback() {
+		this.backlog = [];
+		let game: any = this.scene ? this.scene.game : null;
+		if (game && game.components) game.components["snapshot"] = null;
+	}
+
+	// How many lines to replay to stand one stop earlier. Lines that continue by
+	// themselves are not stops.
+	private rollbackLineCount(position: any): number {
+		if (!position || !position.lines) return 0;
+		let autos: Array<number> = position.autos || [];
+		let count = position.lines.length - 1;
+		while (count > 0 && autos.indexOf(count - 1) >= 0) count--;
+		return Math.max(0, count);
+	}
+
+	private bindRollbackInput(game: OGE2D.Game) {
+		let win: any = window as any;
+		if (win.__vntRollbackBound) return;
+		win.__vntRollbackBound = true;
+		let last = 0;
+		let step = () => {
+			// One wheel notch or key repeat at a time.
+			if (Date.now() - last < 250) return;
+			let scene: any = game ? game.scene : null;
+			let vntSys: any = scene ? scene.sys("vnt") : null;
+			if (vntSys && vntSys.rollback && vntSys.rollback()) last = Date.now();
+		};
+		window.addEventListener("wheel", (event: any) => {
+			let container: any = game ? (game as any).container : null;
+			if (container && event.target && !container.contains(event.target)) return;
+			if (event.deltaY < 0 && !event.ctrlKey) step();
+		}, { passive: true });
+		window.addEventListener("keydown", (event) => {
+			if (event.key !== "PageUp") return;
+			event.preventDefault();
+			step();
+		});
+	}
+
 	// Lines and choices shown since the last snapshot: where a save made now is.
-	private getPosition(): { lines: Array<string>, choices: Array<number> } {
+	// "autos" holds the indexes of lines that moved on without waiting.
+	private getPosition(): { lines: Array<string>, choices: Array<number>, autos?: Array<number> } {
 		let game: any = this.scene ? this.scene.game : null;
 		let snapshot = game && game.components ? game.components["snapshot"] : null;
 		return snapshot ? snapshot.position : null;
@@ -566,21 +661,27 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	private recordLine(text: string, more: boolean) {
 		let position = this.getPosition();
-		if (position) position.lines.push(text);
+		if (position) {
+			position.lines.push(text);
+			if (more) (position.autos || (position.autos = [])).push(position.lines.length - 1);
+		}
 		let replay = this.replay;
-		if (!replay) return;
+		if (!replay || replay.reached) return;
 		replay.idle = 0;
 		let index = replay.lineCount++;
 		if (text !== replay.lines[index]) {
 			this.finishReplay("the script has changed since this save, stopped at the first different line");
 		} else if (index >= replay.lines.length - 1) {
-			this.finishReplay();
+			// A rollback stays in replay mode a little longer, so the line it
+			// stops on appears at once instead of typing out again.
+			if (replay.rollback) replay.reached = true;
+			else this.finishReplay();
 		} else if (!more) {
 			replay.voice = "";
 		}
 	}
 
-	private startReplay(position: any) {
+	private startReplay(position: any, rollback: { bgm: string } = null) {
 		if (!position || !position.lines || position.lines.length <= 0) return;
 		this.replay = {
 			lines: position.lines.slice(),
@@ -589,7 +690,12 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			choiceCount: 0,
 			snapshots: 0,
 			idle: 0,
-			voice: ""
+			voice: "",
+			rollback: !!rollback,
+			reached: false,
+			settle: 0,
+			bgm: rollback ? rollback.bgm : "",
+			bgmFade: 0
 		};
 		this.showReplayCover();
 	}
@@ -597,6 +703,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	private updateReplay(time: number) {
 		let replay = this.replay;
 		this.showReplayCover();
+		if (replay.reached) {
+			// Let the line be drawn before uncovering it.
+			if (++replay.settle >= 3) this.finishReplay();
+			return;
+		}
 		replay.idle += time;
 		if (replay.idle > 10000) {
 			this.finishReplay("the saved line could not be reached");
@@ -621,23 +732,63 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.replay = null;
 		if (warning) console.warn("load: " + warning);
 		if (this.replayCover && this.replayCover.parent) this.replayCover.parent.removeChild(this.replayCover);
+		this.dropFrozenFrame();
+		if (replay.rollback) {
+			// The music kept playing; now switch it if this line has another track.
+			if (replay.bgm) this.playBgm(replay.bgm, replay.bgmFade);
+			else this.stopBgm(replay.bgmFade);
+			// Lines shown at once get no "next" cursor, so add it here.
+			let chatbox: any = this.dialog;
+			let cursor: any = this.scene.sprites["vnt-dialog-cursor1"];
+			if (cursor && chatbox && chatbox.custom && chatbox.custom.status === "done" && !this.isAnswering()) {
+				cursor.active = true;
+				this.placeDialogCursor();
+			}
+		}
 		// Only the voice of the line we stopped on is heard.
 		if (replay.voice) this.playVoice(replay.voice);
 	}
 
-	// Black cover on top of the stage: hides the fast-forward and swallows clicks.
+	// Holds the present picture on top of the stage while a rollback replays behind it.
+	private freezeFrame() {
+		let game: any = this.scene ? this.scene.game : null;
+		let disp = game && game.components ? game.components["display"] : null;
+		let pixiNs: any = (window as any).PIXI;
+		let renderer: any = disp && disp.pixi ? disp.pixi.renderer : null;
+		if (!renderer || !disp.object || !pixiNs) return;
+		this.dropFrozenFrame();
+		let texture = renderer.generateTexture({
+			target: disp.object,
+			frame: new pixiNs.Rectangle(0, 0, game.width, game.height)
+		});
+		this.frozenCover = new pixiNs.Sprite(texture);
+		this.frozenCover.eventMode = "static";
+		this.frozenCover.zIndex = 1000000;
+	}
+
+	private dropFrozenFrame() {
+		let cover = this.frozenCover;
+		if (!cover) return;
+		this.frozenCover = null;
+		if (cover.parent) cover.parent.removeChild(cover);
+		cover.destroy({ texture: true, textureSource: true });
+	}
+
+	// Cover on top of the stage that hides the fast-forward and swallows clicks:
+	// the frozen picture for a rollback, black for a load.
 	private showReplayCover() {
 		let game: any = this.scene ? this.scene.game : null;
 		let disp = game && game.components ? game.components["display"] : null;
 		let stage = disp ? disp.object : null;
 		let pixiNs: any = (window as any).PIXI;
 		if (!stage || !pixiNs) return;
-		if (!this.replayCover) {
+		if (!this.frozenCover && !this.replayCover) {
 			this.replayCover = new pixiNs.Graphics().rect(0, 0, game.width, game.height).fill(0x000000);
 			this.replayCover.eventMode = "static";
 			this.replayCover.zIndex = 1000000;
 		}
-		if (stage.children[stage.children.length - 1] !== this.replayCover) stage.addChild(this.replayCover);
+		let cover = this.frozenCover || this.replayCover;
+		if (stage.children[stage.children.length - 1] !== cover) stage.addChild(cover);
 	}
 
 	// Drops whatever the dialog was showing before a load.
@@ -1186,6 +1337,13 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.replay && ++this.replay.snapshots > 1) {
 			this.finishReplay("the saved line is no longer in this plot");
 		}
+		// Keep the plot being left, so rollback can step back into it. A replay
+		// only restarts the plot it is in.
+		let previous: any = this.scene.game.components["snapshot"];
+		if (!this.replay && previous && previous.position && previous.position.lines.length > 0) {
+			this.backlog.push(previous);
+			if (this.backlog.length > 50) this.backlog.shift();
+		}
 		let newOne = { 
 			bg: this.vnt && this.vnt.bg ? this.vnt.bg : null,
 			bgm: this.vnt && this.vnt.bgm ? this.vnt.bgm : null,
@@ -1195,7 +1353,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			gvars: JSON.parse(JSON.stringify(this.scene.game.components["vars"])),
 			scene: this.scene ? this.scene.name : "",
 			plot: "",
-			position: { lines: <Array<string>>[], choices: <Array<number>>[] },
+			position: { lines: <Array<string>>[], choices: <Array<number>>[], autos: <Array<number>>[] },
 			weather: this.weatherState ? {
 				kind: this.weatherState.kind,
 				count: this.weatherState.count,
@@ -1204,6 +1362,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			} : null,
 			displays: []
 		};
+		// During a rollback the music playing belongs to a later line.
+		if (this.replay && this.replay.rollback) {
+			newOne.bgm = this.replay.bgm || null;
+			if (newOne.vnt) newOne.vnt.bgm = this.replay.bgm;
+		}
 		for (let spr of this.scene.spriteList) {
 			if (!spr.template) continue;
 			if (spr.template == "vnt-plot") {
@@ -1252,9 +1415,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		return this.scene.game.components.snapshot;
 	}
 
-	restoreSnapshot(oldOne: any) {
+	// "music" is the track still playing when a rollback comes from another scene.
+	restoreSnapshot(oldOne: any, rollback: boolean = false, music?: string) {
 		//console.log(oldOne);
 		if (!this.scene || !oldOne) return;
+		if (!rollback) this.forgetRollback(); // a load starts a different story line
 		this.setUiHidden(false);
 		this.waitTimer = null;
 		this.cancelShake();
@@ -1281,50 +1446,30 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			wind: oldOne.weather.wind
 		} : null;
 		if (oldOne.scene && oldOne.scene != this.scene.name) {
-			this.stopBgm();
+			let current = this.vnt ? this.vnt.bgm : "";
+			if (!rollback) this.stopBgm();
 			this.closeAllPlots();
+			if (rollback) this.rewindScene(this.getSnapshot());
 			this.scene.game.loadScene(oldOne.scene, (sceneObj) => {
 				if (sceneObj) sceneObj.game.scene = sceneObj;
 				let vntx = sceneObj.sys("vnt") as any;
-				if (vntx) vntx.restoreSnapshot(oldOne);
+				if (vntx) vntx.restoreSnapshot(oldOne, rollback, current);
 			});
 			return;
 		}
+		let playing = music !== undefined ? music : (this.vnt ? this.vnt.bgm : "");
 		this.resetDialogState();
 		if (this.scene) this.scene.reset();
-		if (this.vnt) this.monologueMode = !!this.vnt.monologue;
-		if (this.vnt && this.vnt.dialogFont) this.dialogFont = this.normalizeDialogFont(this.vnt.dialogFont);
+		let restored = oldOne.vnt || this.vnt;
+		if (restored) this.monologueMode = !!restored.monologue;
+		if (restored && restored.dialogFont) this.dialogFont = this.normalizeDialogFont(restored.dialogFont);
 		this.applyDialogFont();
 		this.applyDialogChrome();
-		if (oldOne.bgm) this.playBgm(oldOne.bgm);
-		else this.stopBgm();
-		for (let display of oldOne.displays || []) {
-			let spr = this.scene.spr(display.spr);
-			let pixiSpr = spr && spr.get("display") ? spr.get("display").object : null;
-			if (pixiSpr && spr && (spr.template == "vnt-spine" || display.kind == "spine")) {
-				this.restoreSpineDisplay(pixiSpr, display);
-			} else if (pixiSpr) {
-				pixiSpr.x = display.x;
-				pixiSpr.y = display.y;
-				pixiSpr.angle = display.angle;
-				pixiSpr.alpha = display.alpha;
-				pixiSpr.zIndex = display.zIndex;
-				pixiSpr.visible = display.visible;
-				if (display.scale && pixiSpr.scale) {
-					pixiSpr.scale.x = display.scale.x;
-					pixiSpr.scale.y = display.scale.y;
-				}
-				if (display.anchor && pixiSpr.anchor) {
-					pixiSpr.anchor.x = display.anchor.x;
-					pixiSpr.anchor.y = display.anchor.y;
-				}
-				this.setBaseTint(pixiSpr, typeof display.tint === "number" ? display.tint : 0xffffff);
-				this.setBright(pixiSpr, typeof display.bright === "number" ? display.bright : 1);
-				this.setBlur(pixiSpr, typeof display.blur === "number" ? display.blur : 0);
-			}
-			if (spr) spr.active = display.active;
-			
+		if (!rollback) {
+			if (oldOne.bgm) this.playBgm(oldOne.bgm);
+			else this.stopBgm();
 		}
+		this.restoreDisplays(oldOne.displays);
 		let activeBg = null;
 		let activePlot = null;
 		for (let spr of this.scene.spriteList) {
@@ -1345,6 +1490,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.scene.components["vnt"] = oldOne.vnt;
 			this.vnt = oldOne.vnt;
 			this.vnt.voice = ""; // Nothing is playing yet, so let the same voice start again.
+			if (rollback) this.vnt.bgm = playing;
+			for (let name of this.vnt.buttons || []) this.activateButton(name);
 			this.ensureHistory();
 		}
 		if (oldOne.gvnt) {
@@ -1369,10 +1516,58 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.setBackgroundImageName("");
 		}
 		if (activePlot) {
-			this.startReplay(oldOne.position);
+			this.startReplay(oldOne.position, rollback ? { bgm: oldOne.bgm || "" } : null);
 			this.scene.timeout(100, () => activePlot.active = true);
 		}
 		this.applyWeather();
+	}
+
+	private restoreDisplays(displays: Array<any>) {
+		let tween: any = this.scene.sys("tween");
+		for (let display of displays || []) {
+			let spr = this.scene.spr(display.spr);
+			let pixiSpr = spr && spr.get("display") ? spr.get("display").object : null;
+			// A tween still running would overwrite the restored values.
+			if (tween && pixiSpr) {
+				tween.clear(pixiSpr);
+				if (pixiSpr.scale) tween.clear(pixiSpr.scale);
+			}
+			if (pixiSpr && spr && (spr.template == "vnt-spine" || display.kind == "spine")) {
+				this.restoreSpineDisplay(pixiSpr, display);
+			} else if (pixiSpr) {
+				pixiSpr.x = display.x;
+				pixiSpr.y = display.y;
+				pixiSpr.angle = display.angle;
+				pixiSpr.alpha = display.alpha;
+				pixiSpr.zIndex = display.zIndex;
+				pixiSpr.visible = display.visible;
+				if (display.scale && pixiSpr.scale) {
+					pixiSpr.scale.x = display.scale.x;
+					pixiSpr.scale.y = display.scale.y;
+				}
+				if (display.anchor && pixiSpr.anchor) {
+					pixiSpr.anchor.x = display.anchor.x;
+					pixiSpr.anchor.y = display.anchor.y;
+				}
+				this.setBaseTint(pixiSpr, typeof display.tint === "number" ? display.tint : 0xffffff);
+				this.setBright(pixiSpr, typeof display.bright === "number" ? display.bright : 1);
+				this.setBlur(pixiSpr, typeof display.blur === "number" ? display.blur : 0);
+			}
+			if (spr) spr.active = display.active;
+			
+		}
+	}
+
+	// Puts a scene that a rollback leaves back to how it was entered, so that
+	// going forward into it again starts clean.
+	private rewindScene(entry: any) {
+		this.resetDialogState();
+		if (!entry || entry.scene !== this.scene.name) return;
+		this.restoreDisplays(entry.displays);
+		if (entry.vars) this.scene.components["vars"] = JSON.parse(JSON.stringify(entry.vars));
+		if (entry.vnt && entry.vnt.history && this.vnt) {
+			this.vnt.history = Object.assign({}, entry.vnt.history, { plot: "" });
+		}
 	}
 
 	getDialog() {
@@ -1384,7 +1579,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	private dialogButtonNames(): string[] {
-		return ["vnt-button-save1", "vnt-button-load1", "vnt-button-settings1", "vnt-button-history1", "vnt-button-skip1", "vnt-button-auto1", "vnt-button-hide1"];
+		return ["vnt-button-save1", "vnt-button-load1", "vnt-button-settings1", "vnt-button-history1", "vnt-button-skip1", "vnt-button-auto1", "vnt-button-hide1", "vnt-button-back1"];
 	}
 
 	private blankPanelTexture(): any {
@@ -1497,6 +1692,25 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			let text: any = this.scene.sprites["vnt-dialog-text1"];
 			if (text && text.code && text.code.applyFontColor) text.code.applyFontColor();
 		}
+	}
+
+	showButtons(names: Array<string>) {
+		if (!this.scene) return;
+		for (let name of names) {
+			this.activateButton(name);
+			// Remembered so that loading and rolling back show them again.
+			if (this.vnt) {
+				if (!this.vnt.buttons) this.vnt.buttons = [];
+				if (this.vnt.buttons.indexOf(name) < 0) this.vnt.buttons.push(name);
+			}
+		}
+	}
+
+	private activateButton(name: string) {
+		let button = this.scene.spr(name);
+		let text = this.scene.spr(name + "-text");
+		if (button) button.active = true;
+		if (text) text.active = true;
 	}
 
 	hideDialog() {
@@ -1912,6 +2126,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let trans: any = this.scene.systems ? this.scene.systems["vtrans"] : null;
 		if (trans && trans.isWorking && trans.isWorking()) return;
 		this.applySettings();
+		this.forgetRollback();
 		this.stopSkip();
 		this.stopAuto();
 		this.stopVoice();
@@ -3511,6 +3726,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !this.vnt || !bgmName) return;
 		let audio = this.scene.game ? this.scene.game.lib("audio") : null;
 		if (!audio || !audio.musics || !audio.musics[bgmName]) return;
+		if (this.replay && this.replay.rollback) {
+			this.replay.bgm = bgmName;
+			this.replay.bgmFade = fadeMs;
+			return;
+		}
 		let ms = Math.max(0, fadeMs || 0);
 		let vol = this.getBgmVolume();
 		let newMusic = audio.musics[bgmName];
@@ -3554,6 +3774,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	stopBgm(fadeMs: number = 0) {
 		if (!this.scene || !this.vnt) return;
+		if (this.replay && this.replay.rollback) {
+			this.replay.bgm = "";
+			this.replay.bgmFade = fadeMs;
+			return;
+		}
 		let audio = this.scene.game ? this.scene.game.lib("audio") : null;
 		let ms = Math.max(0, fadeMs || 0);
 		if (this.vnt.bgm) {
