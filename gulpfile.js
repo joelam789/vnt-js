@@ -238,6 +238,7 @@ gulp.task("build-main", gulp.series(
 );
 
 gulp.task("build-and-watch", gulp.series(
+             'gen-game', 
              'clear-dist',
              'copy-index',
              'copy-resource',
@@ -248,6 +249,7 @@ gulp.task("build-and-watch", gulp.series(
 );
 
 gulp.task("build-and-bundle", gulp.series(
+             'gen-game', 
              'clear-dist',
              'copy-index',
              'copy-resource',
