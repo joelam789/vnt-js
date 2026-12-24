@@ -175,6 +175,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.applyDialogChrome();
 		}
 		this.fitCanvas(scene ? scene.game : null);
+		// The new scene was just added above the held picture. Put the picture back on top
+		// before the next frame, or the half-restored scene would flash through.
+		if (this.frozenCover) this.showReplayCover();
 		this.weatherState = null;
 		this.snowFlakes = [];
 		this.rainDrops = [];
@@ -687,7 +690,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	private startReplay(position: any, rollback: { bgm: string } = null) {
-		if (!position || !position.lines || position.lines.length <= 0) return;
+		if (!position || !position.lines || position.lines.length <= 0) {
+			// Nothing to replay, so the held picture would never come down.
+			this.dropReplayCover();
+			return;
+		}
 		this.replay = {
 			lines: position.lines.slice(),
 			choices: (position.choices || []).slice(),
@@ -736,8 +743,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!replay) return;
 		this.replay = null;
 		if (warning) console.warn("load: " + warning);
-		if (this.replayCover && this.replayCover.parent) this.replayCover.parent.removeChild(this.replayCover);
-		this.dropFrozenFrame();
+		this.dropReplayCover();
 		if (replay.rollback) {
 			// The music kept playing; now switch it if this line has another track.
 			if (replay.bgm) this.playBgm(replay.bgm, replay.bgmFade);
@@ -754,14 +760,19 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (replay.voice) this.playVoice(replay.voice);
 	}
 
-	// Holds the present picture on top of the stage while a rollback replays behind it.
+	// Holds the present picture on top of the stage while a rollback or a load
+	// replays behind it. A load that changes scene calls this again: the picture
+	// already held stays, so the story scene is not captured half restored.
 	private freezeFrame() {
 		let game: any = this.scene ? this.scene.game : null;
 		let disp = game && game.components ? game.components["display"] : null;
 		let pixiNs: any = (window as any).PIXI;
 		let renderer: any = disp && disp.pixi ? disp.pixi.renderer : null;
 		if (!renderer || !disp.object || !pixiNs) return;
-		this.dropFrozenFrame();
+		if (this.frozenCover) {
+			this.showReplayCover();
+			return;
+		}
 		let texture = renderer.generateTexture({
 			target: disp.object,
 			frame: new pixiNs.Rectangle(0, 0, game.width, game.height)
@@ -769,6 +780,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.frozenCover = new pixiNs.Sprite(texture);
 		this.frozenCover.eventMode = "static";
 		this.frozenCover.zIndex = 1000000;
+		this.showReplayCover();
 	}
 
 	private dropFrozenFrame() {
@@ -779,8 +791,13 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		cover.destroy({ texture: true, textureSource: true });
 	}
 
-	// Cover on top of the stage that hides the fast-forward and swallows clicks:
-	// the frozen picture for a rollback, black for a load.
+	private dropReplayCover() {
+		if (this.replayCover && this.replayCover.parent) this.replayCover.parent.removeChild(this.replayCover);
+		this.dropFrozenFrame();
+	}
+
+	// Cover on top of the stage that hides the fast-forward and swallows clicks.
+	// The held picture when one was taken; black only if the picture could not be.
 	private showReplayCover() {
 		let game: any = this.scene ? this.scene.game : null;
 		let disp = game && game.components ? game.components["display"] : null;
@@ -1477,16 +1494,22 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		} : null;
 		if (oldOne.scene && oldOne.scene != this.scene.name) {
 			let current = this.vnt ? this.vnt.bgm : "";
-			if (!rollback) this.stopBgm();
+			if (!rollback) {
+				this.stopBgm();
+				// Hold this scene until the saved one has replayed to the saved line.
+				this.freezeFrame();
+			}
 			this.closeAllPlots();
 			if (rollback) this.rewindScene(this.getSnapshot());
 			this.scene.game.loadScene(oldOne.scene, (sceneObj) => {
 				if (sceneObj) sceneObj.game.scene = sceneObj;
-				let vntx = sceneObj.sys("vnt") as any;
+				let vntx = sceneObj && sceneObj.sys("vnt") as any;
 				if (vntx) vntx.restoreSnapshot(oldOne, rollback, current);
+				else this.dropReplayCover();
 			});
 			return;
 		}
+		if (!rollback) this.freezeFrame();
 		let playing = music !== undefined ? music : (this.vnt ? this.vnt.bgm : "");
 		this.resetDialogState();
 		if (this.scene) this.scene.reset();
@@ -1555,6 +1578,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.startReplay(oldOne.position, rollback ? { bgm: oldOne.bgm || "" } : null);
 			this.scene.timeout(100, () => activePlot.active = true);
 		}
+		if (!this.replay) this.dropReplayCover();
 		this.applyWeather();
 	}
 

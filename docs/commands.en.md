@@ -594,7 +594,7 @@ There are 5 pages of 4 slots, 20 save slots in all. Turn pages with the ⯅ and 
 
 `QSave` and `QLoad` under the dialog box save and load at once, without opening a window. There is a single quick save (record 21); each one replaces the last, and it is not listed on the save/load screen.
 
-The game also saves by itself (record 22) when a new plot shows its first line or first set of choices, replacing the previous auto save. Plots that only run commands, such as a title menu, and `no-save` plots do not trigger it. `# continue-game` loads this record, and does nothing if there is none yet. Add `requires = auto-save` to a button definition to gray it out while there is no auto save.
+The game also saves by itself (record 22) when a new plot shows its first line or first set of choices, replacing the previous auto save. Plots that only run commands, such as a title menu, and `no-save` plots do not trigger it. `# continue-game` loads this record, and does nothing if there is none yet. Add `requires = auto-save` to a button definition to gray it out while there is no auto save. While a game loads, the screen holds the picture from before the load, then switches to the saved picture once the restore finishes.
 
 ### Highlight color on the save/load screen
 
