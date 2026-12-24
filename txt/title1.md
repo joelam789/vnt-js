@@ -2,6 +2,9 @@
 ## background
 bg1 = title_bg.jpeg
 
+## music
+bgm1 = First_Period_Bell.mp3
+
 <!--
 ## button btn1
 tpl = vnt-box vnt-text
@@ -46,6 +49,7 @@ scale = 0.5 0.5
 ### plot show-main-title no-wait no-save
 
 # show-bg bg1
+# play-bgm bgm1 fade 1200
 
 <!-- # show-spine raptor roar 530 500 -->
 

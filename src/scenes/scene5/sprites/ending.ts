@@ -15,6 +15,12 @@ export class GamePlot {
         yield sprite.plot.wait();
         dialog.open(sprite, "", ["「THE END」", ]);
         yield sprite.plot.wait();
+        dialog.open(sprite, "", ["... ...", ]);
+        yield sprite.plot.wait();
+        dialog.open(sprite, "", ["Credits", "美術：Gemini", "音樂：Gemini", "劇本：Gemini", ]);
+        yield sprite.plot.wait();
+        dialog.open(sprite, "", ["程式：Cursor", "時間：2026年12月", ]);
+        yield sprite.plot.wait();
         scene.sys("vnt").stopBgm(1600);
         if (scene.sys("vnt").wait(sprite, 800)) yield sprite.plot.wait("vnt-wait");
         sprite.active = false;

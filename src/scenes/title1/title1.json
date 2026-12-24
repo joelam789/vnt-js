@@ -38,7 +38,9 @@
     "script": false,
     "preload": {
         "movies": [],
-        "musics": [],
+        "musics": [
+            "First_Period_Bell.mp3"
+        ],
         "sounds": [],
         "images": [
             "title_bg.jpeg"

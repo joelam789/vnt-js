@@ -5,6 +5,7 @@ export class GamePlot {
         let tween = scene.sys("tween");
         let dialog = scene.sys("vnt").getDialog() ? scene.sys("vnt").getDialog().code : null;
         if (scene.sys("vnt").showBg(sprite, "bg1", undefined, "", false)) yield sprite.plot.wait("vnt-fx");
+        scene.sys("vnt").playBgm("First_Period_Bell", 1200);
         if (true) {
             let btns = ["btn4", "btn1", "btn2", "btn3", ];
             scene.sys("vnt").showButtons(btns);

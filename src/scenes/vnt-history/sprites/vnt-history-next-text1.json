@@ -7,7 +7,11 @@
     {
 		"text":
         {
-            "content": "Next"
+            "content": "⯆",
+            "style":
+            {
+                "fontSize": 36
+            }
         },
 		
         "display":

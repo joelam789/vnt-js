@@ -13,6 +13,15 @@ bgm4 = The_Long_Way_Back.mp3
 
 「THE END」
 
+... ...
+
+Credits
+美術：Gemini
+音樂：Gemini
+劇本：Gemini
+程式：Cursor
+時間：2026年12月
+
 # stop-bgm fade 1600
 # wait 800
 # call title1 fade
