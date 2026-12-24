@@ -261,7 +261,11 @@ exports.check = function (files, options) {
 
     let definitions = files.map((file) => readDefinitions(file, options));
     let globals = new Set(options.variables || []);
-    for (let defs of definitions) for (let name of defs.globals) globals.add(name);
+    for (let defs of definitions) {
+        for (let name of defs.globals) globals.add(name);
+        // ## variable is shared by every scene for one playthrough.
+        for (let name of defs.variables) globals.add(name);
+    }
 
     // The generator keeps styles from one file to the next.
     let styles = new Set();
@@ -327,7 +331,7 @@ exports.check = function (files, options) {
                 for (let i = 0; i < files.length; i++) {
                     let line = definitions[i].declared.get(name);
                     if (!line) continue;
-                    note = i === fileIndex ? "" : " (declared in " + files[i].path + ":" + line + "; use ## global to share it between scenes)";
+                    note = i === fileIndex ? "" : " (declared in " + files[i].path + ":" + line + ")";
                 }
                 report(no, "undefined variable \"" + name + "\" in " + context + note);
             }

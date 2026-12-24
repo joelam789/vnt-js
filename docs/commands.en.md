@@ -106,7 +106,7 @@ Declare the style first with [`## style`](#style).
 
 Most declarations are one `name = value` per line.
 
-**Scope**: a declaration only works in **its own file**. `character`, `style`, `music`, `sound`, `voice`, `movie` and `macro` must be **declared before use**. Exceptions: a `style` carries over to files processed later, and a `global` works everywhere.
+**Scope**: a declaration only works in **its own file**. `character`, `style`, `music`, `sound`, `voice`, `movie` and `macro` must be **declared before use**. Exceptions: a `style` carries over to files processed later, and a `variable` or `global` works in every scene.
 
 ### background
 
@@ -198,8 +198,10 @@ name = "Alice"
 cleared = false
 ```
 
-- `variable` belongs to the current scene; `global` is shared by the whole game.
+- `variable` belongs to the current playthrough and is shared by every scene. It is stored in a save, and returns to the declared value when a new game starts from the title.
+- `global` is stored directly in the browser's localStorage. It stays after the game is closed or a new game starts, and loading a save does not change it.
 - A value is a number, `true`, `false`, `null`, or a quoted string.
+- A read looks in `variable` first, then in `global`.
 
 ### button
 
@@ -335,6 +337,9 @@ Goes to one of two plots depending on a condition.
 # set-var score += 10
 # set-var title = score >= 60 ? "pass" : "fail"
 ```
+
+- A `global` name is written back to localStorage.
+- A name that does not exist yet is added to the playthrough `variable`s.
 
 ### Expressions
 

@@ -12,6 +12,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	histbox: OGE2D.Sprite = null;
 	settingsbox: OGE2D.Sprite = null;
 	settingsStorageKey: string = "";
+	globalsStorageKey: string = "";
+	globals: { [name: string]: any } = {};
+	playVarDefaults: any = null;
 	settingsBackup: any = null;
 	histPages: Array<string> = [];
 	histPage: number = -1;
@@ -107,6 +110,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.loadReadRecords();
 		this.settingsStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-settings";
 		this.loadSettings();
+		this.globalsStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-globals";
+		this.playVarDefaults = JSON.parse(JSON.stringify(game && game.components && game.components["vars"] ? game.components["vars"] : {}));
+		this.loadGlobals(game);
 		this.bindContextMenu(game);
 		this.bindMovieUnlockGesture();
 		this.bindRollbackInput(game);
@@ -147,11 +153,15 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.escKeyDown = false;
 		this.uiRestoreTime = 0;
 		this.holdon = false;
+		// Leaving the title starts a new playthrough. Load and Continue restore the
+		// saved variables after this, and globals in localStorage stay as they are.
+		let fromTitle = this.scene && this.scene.name === "title1" && scene && scene.name !== "title1";
 		this.scene = scene;
+		if (fromTitle) this.resetPlayVars();
 		this.closeConfirm();
 		this.gamepad = scene.systems["gamepad"];
 		this.keyboard = scene.systems["keyboard"];
-		this.vars = scene.components["vars"];
+		this.vars = scene.game && scene.game.components ? scene.game.components["vars"] : null;
 		this.vnt = scene.components["vnt"];
 		if (this.vnt) {
 			if (this.vnt.dialog) this.dialog = scene.sprites[this.vnt.dialog];
@@ -1215,29 +1225,67 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	private playVars(): any {
+		let game = this.scene && this.scene.game ? this.scene.game : null;
+		if (!game || !game.components) return null;
+		if (!game.components["vars"]) game.components["vars"] = {};
+		return game.components["vars"];
+	}
+
+	private resetPlayVars() {
+		let game = this.scene && this.scene.game ? this.scene.game : null;
+		if (!game || !game.components || !this.playVarDefaults) return;
+		game.components["vars"] = JSON.parse(JSON.stringify(this.playVarDefaults));
+		this.vars = game.components["vars"];
+	}
+
+	private loadGlobals(game: OGE2D.Game) {
+		let defaults = game && game.components && game.components["globals"] ? game.components["globals"] : {};
+		this.globals = JSON.parse(JSON.stringify(defaults || {}));
+		if (!this.globalsStorageKey) return;
+		try {
+			let raw = window.localStorage.getItem(this.globalsStorageKey);
+			let stored = raw ? JSON.parse(raw) : null;
+			if (!stored || typeof stored !== "object") return;
+			for (let name of Object.keys(this.globals)) {
+				if (Object.prototype.hasOwnProperty.call(stored, name)) this.globals[name] = stored[name];
+			}
+		} catch (e) { /* keep the declared defaults */ }
+	}
+
+	private saveGlobals() {
+		if (!this.globalsStorageKey) return;
+		try {
+			window.localStorage.setItem(this.globalsStorageKey, JSON.stringify(this.globals));
+		} catch (e) { /* ignore quota errors */ }
+	}
+
+	// An older save stored globals in the slot. Keep those values.
+	private importGlobals(saved: any) {
+		if (!saved || typeof saved !== "object") return;
+		for (let name of Object.keys(saved)) this.globals[name] = saved[name];
+		this.saveGlobals();
+	}
+
+	// ## variable first, then ## global.
 	private readVarValue(name: string): any {
-		let vars = this.scene && this.scene.components ? this.scene.components["vars"] : null;
+		let vars = this.playVars();
 		if (vars && Object.prototype.hasOwnProperty.call(vars, name)) return vars[name];
-		let gvars = this.scene && this.scene.game && this.scene.game.components ? this.scene.game.components["vars"] : null;
-		if (gvars && Object.prototype.hasOwnProperty.call(gvars, name)) return gvars[name];
+		if (this.globals && Object.prototype.hasOwnProperty.call(this.globals, name)) return this.globals[name];
 		return undefined;
 	}
 
 	private writeVarValue(name: string, value: any) {
-		let vars = this.scene && this.scene.components ? this.scene.components["vars"] : null;
-		let gvars = this.scene && this.scene.game && this.scene.game.components ? this.scene.game.components["vars"] : null;
+		let vars = this.playVars();
 		if (vars && Object.prototype.hasOwnProperty.call(vars, name)) {
 			vars[name] = value;
 			this.vars = vars;
 			return;
 		}
-		if (gvars && Object.prototype.hasOwnProperty.call(gvars, name)) {
-			gvars[name] = value;
+		if (this.globals && Object.prototype.hasOwnProperty.call(this.globals, name)) {
+			this.globals[name] = value;
+			this.saveGlobals();
 			return;
-		}
-		if (!vars && this.scene) {
-			this.scene.components["vars"] = {};
-			vars = this.scene.components["vars"];
 		}
 		if (vars) {
 			vars[name] = value;
@@ -1392,8 +1440,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			bgm: this.vnt && this.vnt.bgm ? this.vnt.bgm : null,
 			vnt: JSON.parse(JSON.stringify(this.scene.components["vnt"])),
 			gvnt: JSON.parse(JSON.stringify(this.scene.game.components["vnt"])),
-			vars: JSON.parse(JSON.stringify(this.scene.components["vars"])),
-			gvars: JSON.parse(JSON.stringify(this.scene.game.components["vars"])),
+			gvars: JSON.parse(JSON.stringify(this.scene.game.components["vars"] || {})),
 			scene: this.scene ? this.scene.name : "",
 			plot: "",
 			position: { lines: <Array<string>>[], choices: <Array<number>>[], autos: <Array<number>>[] },
@@ -1557,11 +1604,13 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.scene.game.components["vnt"] = oldOne.gvnt;
 		}
 		if (oldOne.vars) {
-			this.scene.components["vars"] = oldOne.vars;
+			// Saves from before play variables moved onto the game.
+			this.scene.game.components["vars"] = oldOne.vars;
 			this.vars = oldOne.vars;
-		}
-		if (oldOne.gvars) {
+			if (oldOne.gvars) this.importGlobals(oldOne.gvars);
+		} else if (oldOne.gvars) {
 			this.scene.game.components["vars"] = oldOne.gvars;
+			this.vars = oldOne.gvars;
 		}
 		// The saved plot runs again from its beginning (then replays up to the saved
 		// line), so drop in-plot lines; scene history from the snapshot is kept.
@@ -1625,7 +1674,13 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.resetDialogState();
 		if (!entry || entry.scene !== this.scene.name) return;
 		this.restoreDisplays(entry.displays);
-		if (entry.vars) this.scene.components["vars"] = JSON.parse(JSON.stringify(entry.vars));
+		if (entry.gvars && this.scene.game && this.scene.game.components) {
+			this.scene.game.components["vars"] = JSON.parse(JSON.stringify(entry.gvars));
+			this.vars = this.scene.game.components["vars"];
+		} else if (entry.vars && this.scene.game && this.scene.game.components) {
+			this.scene.game.components["vars"] = JSON.parse(JSON.stringify(entry.vars));
+			this.vars = this.scene.game.components["vars"];
+		}
 		if (entry.vnt && entry.vnt.history && this.vnt) {
 			this.vnt.history = Object.assign({}, entry.vnt.history, { plot: "" });
 		}

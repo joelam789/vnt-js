@@ -308,8 +308,9 @@ function reportUndefinedNames(files, parsers, config, scriptNames) {
     if (fs.existsSync("./tpl/scenes")) for (let name of fs.readdirSync("./tpl/scenes")) sceneNames.add(name);
 
     let variables = [];
-    for (let setting of [config.game, config.scene]) {
-        if (setting.components && setting.components.vars) variables.push(...Object.keys(setting.components.vars));
+    if (config.game && config.game.components) {
+        if (config.game.components.vars) variables.push(...Object.keys(config.game.components.vars));
+        if (config.game.components.globals) variables.push(...Object.keys(config.game.components.globals));
     }
 
     let errors = checker.check(files, {

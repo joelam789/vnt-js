@@ -106,7 +106,7 @@ c1
 
 多數宣告是一行一個 `名稱 = 值`。
 
-**作用範圍**：宣告只在**所在的檔案**內有效。`character`、`style`、`music`、`sound`、`voice`、`movie` 和 `macro` 必須**先宣告、後使用**。例外：`style` 會沿用到之後處理的檔案，`global` 全遊戲有效。
+**作用範圍**：宣告只在**所在的檔案**內有效。`character`、`style`、`music`、`sound`、`voice`、`movie` 和 `macro` 必須**先宣告、後使用**。例外：`style` 會沿用到之後處理的檔案，`variable` 和 `global` 全遊戲有效。
 
 ### background
 
@@ -198,8 +198,10 @@ name = "Alice"
 cleared = false
 ```
 
-- `variable` 是目前場景的變數，`global` 是全遊戲共用的變數。
+- `variable` 是這一輪遊戲的變數，所有場景共用，會寫進存檔。從標題開始新遊戲時回到宣告的初值。
+- `global` 直接存在瀏覽器的 localStorage，關掉遊戲或開始新遊戲都會保留，讀檔不會改它。
 - 值可以是數字、`true`、`false`、`null` 或用引號包住的字串。
+- 讀取時先找 `variable`，找不到再找 `global`。
 
 ### button
 
@@ -335,6 +337,9 @@ finish = finish-preloading
 # set-var score += 10
 # set-var title = score >= 60 ? "pass" : "fail"
 ```
+
+- 名稱若是 `global`，就寫回 localStorage。
+- 名稱若還不存在，就新增到這一輪的 `variable`。
 
 ### 運算式
 

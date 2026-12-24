@@ -26,7 +26,8 @@ exports.parse = function (lines, ctx) {
         ctx.variables.set(key, value);
     });
     //console.log(ctx.variables);
-    let existingVars = ctx.setting.components["vars"];
+    // Play variables live on the game, so every scene shares them for one playthrough.
+    let existingVars = ctx.game.components["vars"];
     if (!existingVars) existingVars = {};
     let currentVars = {};
     nameMap.forEach((value, key) => {
@@ -35,9 +36,7 @@ exports.parse = function (lines, ctx) {
         else currentVars[key] = parsed;
     });
     mergeSimpleObject(existingVars, currentVars);
-    ctx.setting.components["vars"] = existingVars;
-
-    //console.log(ctx.setting.components["vars"]);
+    ctx.game.components["vars"] = existingVars;
 
     return ctx;
 }

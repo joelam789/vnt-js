@@ -20,7 +20,8 @@ exports.parse = function (lines, ctx) {
     let nameMap = null;
     if (ctx.vnts) nameMap = ctx.vnts.readKeyValues(lines, 1);
     if (!nameMap) nameMap = new Map();
-    let existingVars = ctx.game.components["vars"];
+    // Defaults only. The running game keeps the current values in localStorage.
+    let existingVars = ctx.game.components["globals"];
     if (!existingVars) existingVars = {};
     let currentVars = {};
     nameMap.forEach((value, key) => {
@@ -29,9 +30,7 @@ exports.parse = function (lines, ctx) {
         else currentVars[key] = parsed;
     });
     mergeSimpleObject(existingVars, currentVars);
-    ctx.game.components["vars"] = existingVars;
-
-    //console.log(ctx.game.components["vars"]);
+    ctx.game.components["globals"] = existingVars;
 
     return ctx;
 }

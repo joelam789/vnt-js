@@ -37,7 +37,10 @@
                 0
             ]
         },
-        "vars": {}
+        "vars": {
+            "times": 0
+        },
+        "globals": {}
     },
     "script": true,
     "basics": [
