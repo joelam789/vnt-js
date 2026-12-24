@@ -202,6 +202,9 @@ export class VntTransition implements OGE2D.Updater {
             if (onReady) onReady(scene);
             this._game.scene = scene;
             this._game.scene.reset();
+            // The new scene is added above the stage, so put the black cover back on top
+            // before the next frame.
+            if (this._dark && this._dark.parent) this.bringToFront(this._dark);
             afterSwitch(scene);
         });
     }
@@ -210,7 +213,10 @@ export class VntTransition implements OGE2D.Updater {
         let fadeInOnly = mode === "in";
         let fadeOutOnly = mode === "out";
         let startSwitch = () => {
-            if (!fadeOutOnly && this._dark.parent) this._stage.removeChild(this._dark);
+            // Keep the black cover until the next scene has finished loading.
+            // Removing it here would show the old scene again while the new one loads.
+            this._dark.alpha = 1.0;
+            this.bringToFront(this._dark);
             this.switchScene(sceneName, onReady, () => {
                 if (fadeOutOnly) {
                     this.finishTransition();

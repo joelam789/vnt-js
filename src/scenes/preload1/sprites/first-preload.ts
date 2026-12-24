@@ -11,7 +11,7 @@ export class GamePlot {
         }
         if (scene.sys("vnt").showBg(sprite, "bg1", undefined, "", false)) yield sprite.plot.wait("vnt-fx");
         if (scene.sys("vnt").hideImg(sprite, "btn1", "", 0, -200, "")) yield sprite.plot.wait("vnt-fx");
-        scene.sys("vnt").openPreload("finish-preloading", ["vnt-weather", "vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings", "vnt-confirm", "intro1", "title1", "vnt-gallery", "scene1", "scene2", "scene3", "scene4", "scene5", ]);
+        scene.sys("vnt").openPreload("finish-preloading", ["vnt-weather", "vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings", "vnt-confirm", "vnt-gallery", "intro1", "title1", ]);
         sprite.active = false;
         scene.sys("vnt").openPlot("common-end");
         return;

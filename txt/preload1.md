@@ -15,7 +15,7 @@ click = start-game
 # hide-img btn1
 
 ## open-preload
-scenes = vnt-weather vnt-info vnt-dialog vnt-save vnt-history vnt-settings vnt-confirm intro1 title1 vnt-gallery scene1 scene2 scene3 scene4 scene5
+scenes = vnt-weather vnt-info vnt-dialog vnt-save vnt-history vnt-settings vnt-confirm vnt-gallery intro1 title1
 finish = finish-preloading
 
 # jump common-end
