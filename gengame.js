@@ -224,6 +224,7 @@ exports.generate = function () {
     context.game = gameSetting;
     context.game.width = gameSetting.components.display.width;
     context.game.height = gameSetting.components.display.height;
+    context.galleryCgs = [];
 
     let checkedFiles = [];
 
@@ -294,6 +295,11 @@ exports.generate = function () {
 
     // (loop end)
     }
+
+    // CG files marked with "cg" in any scene, in the order the scripts were read.
+    if (!context.game.components) context.game.components = {};
+    if (!context.game.components.vnt) context.game.components.vnt = {};
+    context.game.components.vnt.gallery = context.galleryCgs ? context.galleryCgs.slice() : [];
 
     // output game setting
     fs.writeFileSync(gameSettingFile, JSON.stringify(context.game, null, 4), 'utf8');

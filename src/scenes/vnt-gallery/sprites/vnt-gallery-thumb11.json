@@ -1,0 +1,27 @@
+{
+    "active": false,
+    "script": false,
+    "template": "vnt-img",
+    "components": {
+        "graphic": {
+            "image": "black.png"
+        },
+        "display": {
+            "parent": "gallery-box",
+            "x": 782,
+            "y": 529,
+            "layer": "ui3",
+            "anchor": {
+                "x": 0.5,
+                "y": 0.5
+            }
+        },
+        "mouse": {
+            "enabled": false,
+            "shareable": true,
+            "actions": [
+                ""
+            ]
+        }
+    }
+}

@@ -4,7 +4,7 @@ c2 = 翔太
 
 ## background
 bg4 = bg4.jpeg
-cg4 = cg4.jpeg
+cg4 = cg4.jpeg cg
 
 ## music
 bgm4 = The_Long_Way_Back.mp3

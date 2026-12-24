@@ -1,0 +1,21 @@
+{
+    "active": true,
+    "script": false,
+    "template": "vnt-box",
+    "components": {
+        "display": {
+            "x": 0,
+            "y": 0,
+            "width": 1280,
+            "height": 720,
+            "layer": "ui2"
+        },
+        "mouse": {
+            "enabled": false,
+            "shareable": true,
+            "actions": [
+                ""
+            ]
+        }
+    }
+}

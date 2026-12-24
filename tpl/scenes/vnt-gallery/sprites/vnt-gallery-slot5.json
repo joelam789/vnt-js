@@ -1,0 +1,25 @@
+{
+    "active": false,
+    "script": true,
+    "template": "vnt-my-box",
+    "components": {
+        "display": {
+            "parent": "gallery-box",
+            "x": 84,
+            "y": 282,
+            "width": 260,
+            "height": 146,
+            "layer": "ui2"
+        },
+        "mouse": {
+            "enabled": true,
+            "shareable": false,
+            "actions": [
+                "pointerup"
+            ]
+        },
+        "event": {
+            "onPointerup": "onPointerup"
+        }
+    }
+}

@@ -68,6 +68,8 @@
         "btn1-text",
         "btn2",
         "btn2-text",
+        "btn5",
+        "btn5-text",
         "btn3",
         "btn3-text",
         "raptor",
@@ -75,6 +77,7 @@
         "continue-game",
         "load-old-ones",
         "open-settings",
+        "open-gallery",
         "start-new-game",
         "common-end"
     ]

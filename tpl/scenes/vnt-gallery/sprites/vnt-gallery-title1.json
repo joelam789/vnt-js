@@ -1,0 +1,25 @@
+{
+    "active": true,
+    "script": false,
+    "template": "vnt-text",
+    "components": {
+        "text": {
+            "content": "CG Gallery",
+            "style": {
+                "fontFamily": "Verdana",
+                "fontSize": 32,
+                "fill": "#6B4423"
+            }
+        },
+        "display": {
+            "parent": "gallery-box",
+            "x": 640,
+            "y": 42,
+            "layer": "ui2",
+            "anchor": {
+                "x": 0.5,
+                "y": 0.5
+            }
+        }
+    }
+}

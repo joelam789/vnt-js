@@ -30,6 +30,15 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	autoVoiceDelay: number = 600;
 	readStorageKey: string = "";
 	readRecords: { [plotKey: string]: number } = {};
+	cgStorageKey: string = "";
+	cgUnlocked: { [file: string]: boolean } = {};
+	galleryCgs: Array<string> = [];
+	galleryPage: number = 0;
+	galleryView: number = -1;
+	galleryToken: number = 0;
+	gallerySlots: number = 12;
+	galleryUiHidden: boolean = false;
+	galleryUiRestoreTime: number = 0;
 	currentPlotKey: string = "";
 	plotLineIndex: number = -1;
 	currentLineRead: boolean = false;
@@ -108,6 +117,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.saveHighlightColor = this.readSaveHighlightColor(this.profile && this.profile.saveHighlightColor);
 		this.readStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-read-lines";
 		this.loadReadRecords();
+		this.cgStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-cg-unlocked";
+		this.loadCgUnlocks();
+		let gallery = game && game.components && game.components.vnt ? game.components.vnt.gallery : null;
+		this.galleryCgs = Array.isArray(gallery) ? gallery.slice() : [];
 		this.settingsStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-settings";
 		this.loadSettings();
 		this.globalsStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-globals";
@@ -153,6 +166,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.escKeyDown = false;
 		this.uiRestoreTime = 0;
 		this.holdon = false;
+		this.galleryPage = 0;
+		this.galleryView = -1;
+		this.galleryUiHidden = false;
+		this.galleryUiRestoreTime = 0;
+		this.galleryToken++;
 		// Leaving the title starts a new playthrough. Load and Continue restore the
 		// saved variables after this, and globals in localStorage stay as they are.
 		let fromTitle = this.scene && this.scene.name === "title1" && scene && scene.name !== "title1";
@@ -1081,6 +1099,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let unlockGesture = this.movieSkipBlocked;
 		this.movieSkipBlocked = false;
 		if (this.replay) return;
+		if (scene && scene.name === "vnt-gallery") {
+			if (this.galleryView >= 0 && this.galleryUiHidden) this.restoreGalleryViewUi();
+			return;
+		}
 		if (this.settingsbox && this.settingsbox.active) return;
 		if (this.isConfirmOpen()) return;
 		if (this.uiHidden) {
@@ -1621,6 +1643,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			activeBg.get("display").object.alpha = 1.0;
 			activeBg.get("display").object.visible = true;
 			this.setBackgroundImageName(activeBg.name);
+			this.unlockCgFromSprite(activeBg);
 		} else {
 			this.setBackgroundImageName("");
 		}
@@ -2682,6 +2705,318 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	private loadCgUnlocks() {
+		this.cgUnlocked = {};
+		if (!this.cgStorageKey) return;
+		try {
+			let raw = localStorage.getItem(this.cgStorageKey);
+			if (!raw) return;
+			let parsed = JSON.parse(raw);
+			if (parsed && typeof parsed === "object") this.cgUnlocked = parsed;
+		} catch (e) { /* ignore corrupt storage */ }
+	}
+
+	private saveCgUnlocks() {
+		if (!this.cgStorageKey) return;
+		try {
+			localStorage.setItem(this.cgStorageKey, JSON.stringify(this.cgUnlocked));
+		} catch (e) { /* ignore quota errors */ }
+	}
+
+	private cgFileName(file: string): string {
+		if (!file) return "";
+		let name = String(file).replace(/\\/g, "/");
+		let slash = name.lastIndexOf("/");
+		return slash >= 0 ? name.substring(slash + 1) : name;
+	}
+
+	private isGalleryCg(file: string): boolean {
+		let name = this.cgFileName(file);
+		if (!name) return false;
+		for (let i = 0; i < this.galleryCgs.length; i++) {
+			if (this.cgFileName(this.galleryCgs[i]) === name) return true;
+		}
+		return false;
+	}
+
+	isCgUnlocked(file: string): boolean {
+		let name = this.cgFileName(file);
+		return !!(name && this.cgUnlocked[name]);
+	}
+
+	private unlockCg(file: string) {
+		let name = this.cgFileName(file);
+		if (!name || !this.isGalleryCg(name) || this.cgUnlocked[name]) return;
+		this.cgUnlocked[name] = true;
+		this.saveCgUnlocks();
+	}
+
+	private unlockCgFromSprite(spr: any) {
+		if (!spr || !spr.get) return;
+		let graphic = spr.get("graphic");
+		let image = graphic && graphic.image ? String(graphic.image) : "";
+		this.unlockCg(image);
+	}
+
+	private gallerySprite(name: string): any {
+		return this.scene ? this.scene.spr(name) : null;
+	}
+
+	private setGalleryActive(name: string, active: boolean) {
+		let spr = this.gallerySprite(name);
+		if (spr) spr.active = active;
+	}
+
+	private galleryImageUrl(file: string): string {
+		if (!file) return "";
+		if (file.indexOf("http://") === 0 || file.indexOf("https://") === 0) return file;
+		return "img/" + this.cgFileName(file);
+	}
+
+	private loadGalleryTexture(file: string, done: (tex: any) => void) {
+		let game = this.scene && this.scene.game ? this.scene.game : null;
+		let lib = game && game.lib ? game.lib("image") : null;
+		if (!lib || !file) {
+			done(null);
+			return;
+		}
+		let url = this.galleryImageUrl(file);
+		if (lib.loadTexture) lib.loadTexture(url, null, (tex) => done(tex));
+		else done(lib.getTexture ? lib.getTexture(url) : null);
+	}
+
+	private fitGallerySprite(spr: any, tex: any, maxW: number, maxH: number) {
+		if (!spr || !tex || !spr.get || !spr.get("display")) return;
+		let obj = spr.get("display").object;
+		if (!obj) return;
+		obj.texture = tex;
+		let tw = tex.width > 0 ? tex.width : 1;
+		let th = tex.height > 0 ? tex.height : 1;
+		let scale = Math.min(maxW / tw, maxH / th);
+		if (obj.scale) {
+			obj.scale.x = scale;
+			obj.scale.y = scale;
+		}
+	}
+
+	private galleryPageCount(): number {
+		return Math.max(1, Math.ceil(this.galleryCgs.length / this.gallerySlots));
+	}
+
+	openGallery() {
+		if (!this.scene || this.scene.name !== "vnt-gallery") return;
+		this.galleryView = -1;
+		if (this.galleryPage < 0) this.galleryPage = 0;
+		let pages = this.galleryPageCount();
+		if (this.galleryPage >= pages) this.galleryPage = pages - 1;
+		this.renderGallery();
+	}
+
+	private renderGallery() {
+		if (!this.scene || this.scene.name !== "vnt-gallery") return;
+		this.galleryToken++;
+		let token = this.galleryToken;
+		this.galleryView = -1;
+		this.setGalleryActive("vnt-gallery-title1", true);
+		this.setGalleryActive("vnt-gallery-back1", true);
+		this.setGalleryActive("vnt-gallery-back1-text1", true);
+		this.setGalleryActive("vnt-gallery-view1", false);
+		this.setGalleryActive("vnt-gallery-view-prev1", false);
+		this.setGalleryActive("vnt-gallery-view-prev1-text1", false);
+		this.setGalleryActive("vnt-gallery-view-next1", false);
+		this.setGalleryActive("vnt-gallery-view-next1-text1", false);
+		this.setGalleryActive("vnt-gallery-view-back1", false);
+		this.setGalleryActive("vnt-gallery-view-back1-text1", false);
+		this.setGalleryActive("vnt-gallery-view-hide1", false);
+		this.setGalleryActive("vnt-gallery-view-hide1-text1", false);
+		this.galleryUiHidden = false;
+		this.setGalleryViewClickRestore(false);
+
+		let pages = this.galleryPageCount();
+		this.setGalleryActive("vnt-gallery-page-prev1", true);
+		this.setGalleryActive("vnt-gallery-page-prev1-text1", true);
+		this.setGalleryActive("vnt-gallery-page-next1", true);
+		this.setGalleryActive("vnt-gallery-page-next1-text1", true);
+		let prevBtn = this.gallerySprite("vnt-gallery-page-prev1");
+		let nextBtn = this.gallerySprite("vnt-gallery-page-next1");
+		if (prevBtn && prevBtn.get("display") && prevBtn.get("display").object)
+			prevBtn.get("display").object.alpha = this.galleryPage > 0 ? 1 : 0.4;
+		if (nextBtn && nextBtn.get("display") && nextBtn.get("display").object)
+			nextBtn.get("display").object.alpha = this.galleryPage < pages - 1 ? 1 : 0.4;
+
+		for (let i = 0; i < this.gallerySlots; i++) {
+			let slotName = "vnt-gallery-slot" + (i + 1);
+			let thumbName = "vnt-gallery-thumb" + (i + 1);
+			let cgIndex = this.galleryPage * this.gallerySlots + i;
+			let file = cgIndex < this.galleryCgs.length ? this.galleryCgs[cgIndex] : "";
+			let slot = this.gallerySprite(slotName);
+			let thumb = this.gallerySprite(thumbName);
+			if (!file) {
+				if (slot) slot.active = false;
+				if (thumb) thumb.active = false;
+				continue;
+			}
+			if (slot) slot.active = true;
+			let unlocked = this.isCgUnlocked(file);
+			if (!unlocked) {
+				if (thumb) thumb.active = false;
+				continue;
+			}
+			if (thumb) thumb.active = false;
+			this.loadGalleryTexture(file, (tex) => {
+				if (token !== this.galleryToken || !this.scene || this.scene.name !== "vnt-gallery") return;
+				if (!tex || !thumb) return;
+				this.fitGallerySprite(thumb, tex, 248, 140);
+				thumb.active = true;
+			});
+		}
+	}
+
+	openGallerySlot(slotIndex: number) {
+		if (!this.scene || this.scene.name !== "vnt-gallery" || this.galleryView >= 0) return;
+		let cgIndex = this.galleryPage * this.gallerySlots + slotIndex;
+		if (cgIndex < 0 || cgIndex >= this.galleryCgs.length) return;
+		let file = this.galleryCgs[cgIndex];
+		if (!this.isCgUnlocked(file)) return;
+		this.showGalleryCg(cgIndex);
+	}
+
+	private unlockedGalleryIndexes(): Array<number> {
+		let indexes: Array<number> = [];
+		for (let i = 0; i < this.galleryCgs.length; i++) {
+			if (this.isCgUnlocked(this.galleryCgs[i])) indexes.push(i);
+		}
+		return indexes;
+	}
+
+	showGalleryCg(cgIndex: number) {
+		if (!this.scene || this.scene.name !== "vnt-gallery") return;
+		if (cgIndex < 0 || cgIndex >= this.galleryCgs.length) return;
+		let file = this.galleryCgs[cgIndex];
+		if (!this.isCgUnlocked(file)) return;
+		this.galleryToken++;
+		let token = this.galleryToken;
+		this.galleryView = cgIndex;
+		this.galleryUiHidden = false;
+		this.setGalleryViewClickRestore(false);
+		this.setGalleryActive("vnt-gallery-title1", false);
+		this.setGalleryActive("vnt-gallery-back1", false);
+		this.setGalleryActive("vnt-gallery-back1-text1", false);
+		this.setGalleryActive("vnt-gallery-page-prev1", false);
+		this.setGalleryActive("vnt-gallery-page-prev1-text1", false);
+		this.setGalleryActive("vnt-gallery-page-next1", false);
+		this.setGalleryActive("vnt-gallery-page-next1-text1", false);
+		for (let i = 0; i < this.gallerySlots; i++) {
+			this.setGalleryActive("vnt-gallery-slot" + (i + 1), false);
+			this.setGalleryActive("vnt-gallery-thumb" + (i + 1), false);
+		}
+		this.setGalleryViewControls(true);
+
+		let view = this.gallerySprite("vnt-gallery-view1");
+		if (view) view.active = false;
+		this.loadGalleryTexture(file, (tex) => {
+			if (token !== this.galleryToken || !this.scene || this.scene.name !== "vnt-gallery") return;
+			if (!tex || !view) return;
+			this.fitGallerySprite(view, tex, 1280, 720);
+			let obj = view.get("display").object;
+			if (obj) {
+				obj.x = 640;
+				obj.y = 360;
+			}
+			view.active = true;
+			if (this.galleryUiHidden) this.setGalleryViewClickRestore(true);
+		});
+	}
+
+	private setGalleryViewControls(visible: boolean) {
+		let show = visible && this.galleryView >= 0 && !this.galleryUiHidden;
+		this.setGalleryActive("vnt-gallery-view-back1", show);
+		this.setGalleryActive("vnt-gallery-view-back1-text1", show);
+		this.setGalleryActive("vnt-gallery-view-hide1", show);
+		this.setGalleryActive("vnt-gallery-view-hide1-text1", show);
+		this.setGalleryActive("vnt-gallery-view-prev1", show);
+		this.setGalleryActive("vnt-gallery-view-prev1-text1", show);
+		this.setGalleryActive("vnt-gallery-view-next1", show);
+		this.setGalleryActive("vnt-gallery-view-next1-text1", show);
+		if (!show) return;
+		let unlocked = this.unlockedGalleryIndexes();
+		let pos = unlocked.indexOf(this.galleryView);
+		let canPrev = pos > 0;
+		let canNext = pos >= 0 && pos < unlocked.length - 1;
+		let prevBtn = this.gallerySprite("vnt-gallery-view-prev1");
+		let nextBtn = this.gallerySprite("vnt-gallery-view-next1");
+		if (prevBtn && prevBtn.get("display") && prevBtn.get("display").object)
+			prevBtn.get("display").object.alpha = canPrev ? 1 : 0.4;
+		if (nextBtn && nextBtn.get("display") && nextBtn.get("display").object)
+			nextBtn.get("display").object.alpha = canNext ? 1 : 0.4;
+	}
+
+	private galleryUiJustRestored(): boolean {
+		return Date.now() - this.galleryUiRestoreTime < 250;
+	}
+
+	private setGalleryViewClickRestore(enabled: boolean) {
+		let view = this.gallerySprite("vnt-gallery-view1");
+		if (!view || !view.get) return;
+		let mouse = view.get("mouse");
+		if (mouse) mouse.enabled = enabled;
+		if (!this.scene) return;
+		let mouseSys: any = this.scene.sys("mouse");
+		if (!mouseSys) return;
+		if (enabled && view.active && mouseSys.enable) mouseSys.enable(view);
+		else if (mouseSys.disable) mouseSys.disable(view);
+	}
+
+	hideGalleryViewUi() {
+		if (!this.scene || this.scene.name !== "vnt-gallery" || this.galleryView < 0) return;
+		if (this.galleryUiHidden || this.galleryUiJustRestored()) return;
+		this.galleryUiHidden = true;
+		this.setGalleryViewControls(false);
+		this.setGalleryViewClickRestore(true);
+	}
+
+	restoreGalleryViewUi() {
+		if (!this.scene || this.scene.name !== "vnt-gallery" || this.galleryView < 0 || !this.galleryUiHidden) return;
+		this.galleryUiHidden = false;
+		this.galleryUiRestoreTime = Date.now();
+		this.setGalleryViewClickRestore(false);
+		this.setGalleryViewControls(true);
+	}
+
+	galleryStep(delta: number) {
+		if (this.galleryView < 0 || this.galleryUiJustRestored()) return;
+		let unlocked = this.unlockedGalleryIndexes();
+		let pos = unlocked.indexOf(this.galleryView);
+		let next = pos + delta;
+		if (pos < 0 || next < 0 || next >= unlocked.length) return;
+		this.showGalleryCg(unlocked[next]);
+	}
+
+	galleryPageStep(delta: number) {
+		if (!this.scene || this.scene.name !== "vnt-gallery" || this.galleryView >= 0) return;
+		let pages = this.galleryPageCount();
+		let next = this.galleryPage + delta;
+		if (next < 0 || next >= pages) return;
+		this.galleryPage = next;
+		this.renderGallery();
+	}
+
+	closeGalleryView() {
+		if (this.galleryView < 0 || this.galleryUiJustRestored()) return;
+		this.galleryUiHidden = false;
+		this.renderGallery();
+	}
+
+	leaveGallery() {
+		if (!this.scene || this.scene.name !== "vnt-gallery") return;
+		if (this.galleryUiJustRestored()) return;
+		if (this.galleryView >= 0) {
+			this.closeGalleryView();
+			return;
+		}
+		this.returnToTitle("title1");
+	}
+
 	showBg(plotspr: any, target: string, duration?: number, easeName?: string, fadeWhenEmpty: boolean = false): boolean {
 		if (!this.scene || !target) return false;
 		let tween: any = this.scene.sys("tween");
@@ -2714,11 +3049,13 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 		let newBg = this.scene.spr(target);
 		if (!newBg) return false;
-		let newObj = newBg.get("display").object;
+		let newObj = newBg.get("display") ? newBg.get("display").object : null;
+		if (!newObj) return false;
 		let oldBgName = this.getBackgroundImageName();
 		let oldBg = (oldBgName && oldBgName !== target) ? this.scene.spr(oldBgName) : null;
 		let hasOld = !!(oldBg && oldBg.active);
 		this.setBackgroundImageName(target);
+		this.unlockCgFromSprite(newBg);
 
 		let ms = duration != undefined ? Math.max(0, duration) : (hasOld ? 1000 : 0);
 		if (!hasOld && !fadeWhenEmpty) ms = 0;

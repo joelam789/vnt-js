@@ -1,0 +1,87 @@
+{
+    "ready": false,
+    "components": {
+        "display": {
+            "bgcolor": "#000000"
+        },
+        "mouse": {
+            "enabled": true,
+            "shareable": true,
+            "actions": [
+                "pointerdown"
+            ]
+        },
+        "event": {
+            "onPointerdown": "vnt.onSceneMapClick"
+        },
+        "vnt": {
+            "bg": "",
+            "bgm": "",
+            "flags": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ]
+        }
+    },
+    "script": false,
+    "preload": {
+        "movies": [],
+        "musics": [],
+        "sounds": [],
+        "images": [
+            "black.png"
+        ],
+        "jsons": []
+    },
+    "systems": [
+        "motion",
+        "vnt"
+    ],
+    "sprites": [
+        "gallery-box",
+        "vnt-gallery-title1",
+        "vnt-gallery-slot1",
+        "vnt-gallery-thumb1",
+        "vnt-gallery-slot2",
+        "vnt-gallery-thumb2",
+        "vnt-gallery-slot3",
+        "vnt-gallery-thumb3",
+        "vnt-gallery-slot4",
+        "vnt-gallery-thumb4",
+        "vnt-gallery-slot5",
+        "vnt-gallery-thumb5",
+        "vnt-gallery-slot6",
+        "vnt-gallery-thumb6",
+        "vnt-gallery-slot7",
+        "vnt-gallery-thumb7",
+        "vnt-gallery-slot8",
+        "vnt-gallery-thumb8",
+        "vnt-gallery-slot9",
+        "vnt-gallery-thumb9",
+        "vnt-gallery-slot10",
+        "vnt-gallery-thumb10",
+        "vnt-gallery-slot11",
+        "vnt-gallery-thumb11",
+        "vnt-gallery-slot12",
+        "vnt-gallery-thumb12",
+        "vnt-gallery-page-prev1",
+        "vnt-gallery-page-prev1-text1",
+        "vnt-gallery-page-next1",
+        "vnt-gallery-page-next1-text1",
+        "vnt-gallery-back1",
+        "vnt-gallery-back1-text1",
+        "vnt-gallery-view-prev1",
+        "vnt-gallery-view-prev1-text1",
+        "vnt-gallery-view-next1",
+        "vnt-gallery-view-next1-text1",
+        "vnt-gallery-view-back1",
+        "vnt-gallery-view-back1-text1",
+        "vnt-gallery-view-hide1",
+        "vnt-gallery-view-hide1-text1",
+        "vnt-gallery-view1",
+        "show-gallery"
+    ]
+}

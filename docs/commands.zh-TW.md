@@ -114,9 +114,10 @@ c1
 ## background
 bg1 = school_front_morning.jpg
 bg2 = black.png 1.0 1.0
+cg1 = cg1.jpeg cg
 ```
 
-格式：`<名稱> = <圖檔> [scaleX scaleY]`。圖檔放在 `img/`。圖片置中顯示。檔案中**第一個**背景在進入場景時自動顯示。
+格式：`<名稱> = <圖檔> [scaleX scaleY] [cg]`。圖檔放在 `img/`。圖片置中顯示。檔案中**第一個**背景在進入場景時自動顯示。加上 `cg` 的圖會登記進 CG 鑑賞；劇情裡用 `# show-bg` 顯示過之後，畫廊才會解鎖這張圖。
 
 ### image
 

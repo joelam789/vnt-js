@@ -1,0 +1,24 @@
+{
+    "active": false,
+    "script": false,
+    "template": "vnt-my-text",
+    "components": {
+        "text": {
+            "content": "⯈",
+            "style": {
+                "fontSize": 36,
+                "fill": "#6B4423"
+            }
+        },
+        "display": {
+            "parent": "vnt-gallery-view-next1",
+            "layer": "ui5",
+            "x": 45,
+            "y": 30,
+            "anchor": {
+                "x": 0.5,
+                "y": 0.5
+            }
+        }
+    }
+}

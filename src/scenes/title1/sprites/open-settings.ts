@@ -10,6 +10,6 @@ export class GamePlot {
         scene.sys("vnt").openPlot("common-end");
         return;
         sprite.active = false;
-        scene.spr("start-new-game").active = true;
+        scene.spr("open-gallery").active = true;
     }
 }

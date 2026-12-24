@@ -114,9 +114,10 @@ Most declarations are one `name = value` per line.
 ## background
 bg1 = school_front_morning.jpg
 bg2 = black.png 1.0 1.0
+cg1 = cg1.jpeg cg
 ```
 
-`<name> = <image file> [scaleX scaleY]`. Files go in `img/`. Backgrounds are centered. The **first** background in the file is shown when the scene starts.
+`<name> = <image file> [scaleX scaleY] [cg]`. Files go in `img/`. Backgrounds are centered. The **first** background in the file is shown when the scene starts. A background marked `cg` is registered for the CG gallery, and it unlocks after the story shows it with `# show-bg`.
 
 ### image
 

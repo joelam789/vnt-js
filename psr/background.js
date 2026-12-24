@@ -1,6 +1,22 @@
-﻿
-const fs = require("fs");
+﻿const fs = require("fs");
 const version = "0.0.1";
+
+function parseBackgroundValue(value) {
+    let parts = String(value || "").split(/\s+/).filter(function (item) { return item.length > 0; });
+    let file = parts.length > 0 ? parts[0] : "";
+    let cg = false;
+    let scales = [];
+    for (let i = 1; i < parts.length; i++) {
+        if (parts[i] === "cg") cg = true;
+        else scales.push(parts[i]);
+    }
+    return {
+        file: file,
+        cg: cg,
+        scaleX: scales.length > 0 ? scales[0] : "",
+        scaleY: scales.length > 1 ? scales[1] : ""
+    };
+}
 
 function genJson(ctx, bgName, bgPath, isFirst, scaleX, scaleY) {
     if (ctx.subpath && ctx.setting) {
@@ -61,9 +77,12 @@ exports.parse = function (lines, ctx) {
             ctx.backgrounds.set(key, value);
         });
     }
+    if (!ctx.galleryCgs) ctx.galleryCgs = [];
     nameMap.forEach((value, key) => {
-        let parts = value.split(' ');
-        genJson(ctx, key, parts[0], isFirst, parts[1], parts[2]);
+        let parsed = parseBackgroundValue(value);
+        genJson(ctx, key, parsed.file, isFirst, parsed.scaleX, parsed.scaleY);
+        if (parsed.cg && parsed.file && ctx.galleryCgs.indexOf(parsed.file) < 0)
+            ctx.galleryCgs.push(parsed.file);
         isFirst = false;
     });
 

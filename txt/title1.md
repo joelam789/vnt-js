@@ -32,9 +32,15 @@ rect = 865 360 180 60
 text = Load Games
 click = load-old-ones
 
-## button btn3
+## button btn5
 tpl = vnt-my-box vnt-my-text
 rect = 865 450 180 60
+text = Gallery
+click = open-gallery
+
+## button btn3
+tpl = vnt-my-box vnt-my-text
+rect = 865 540 180 60
 text = Settings
 click = open-settings
 
@@ -53,7 +59,7 @@ scale = 0.5 0.5
 
 <!-- # show-spine raptor roar 530 500 -->
 
-# show-btn btn4 btn1 btn2 btn3
+# show-btn btn4 btn1 btn2 btn5 btn3
 
 # jump common-end
 
@@ -72,6 +78,12 @@ scale = 0.5 0.5
 ### plot open-settings
 
 # show-settings
+
+# jump common-end
+
+### plot open-gallery no-save
+
+# call vnt-gallery fade
 
 # jump common-end
 

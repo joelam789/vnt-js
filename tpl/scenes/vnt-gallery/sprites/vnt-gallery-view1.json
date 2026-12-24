@@ -1,0 +1,30 @@
+{
+    "active": false,
+    "script": true,
+    "template": "vnt-img",
+    "components": {
+        "graphic": {
+            "image": "black.png"
+        },
+        "display": {
+            "parent": "gallery-box",
+            "x": 640,
+            "y": 360,
+            "layer": "ui4",
+            "anchor": {
+                "x": 0.5,
+                "y": 0.5
+            }
+        },
+        "mouse": {
+            "enabled": false,
+            "shareable": true,
+            "actions": [
+                "pointerup"
+            ]
+        },
+        "event": {
+            "onPointerup": "onPointerup"
+        }
+    }
+}

@@ -4,7 +4,7 @@ c2 = 翔太
 
 ## background
 bg1 = bg1.jpeg
-cg1 = cg1.jpeg
+cg1 = cg1.jpeg cg
 
 ## image
 boy1 = boy1.png 1.55 1.55 c2
