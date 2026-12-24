@@ -68,7 +68,25 @@ export class SceneDialogSpriteDialogBox1 {
             //chatmsg.get("display").object.text = history;
             //chatmsg.custom.content = history + chatmsg.custom.current;
 
-            chatmsg.code.prepareCurrent(words, more, color, weight);
+            let wrapped = chatmsg.code.wrapLines(words, weight);
+            let used = more ? chatmsg.code.history.length : 0;
+            if (more && chatmsg.code.wrapLeadBreak) used += 1;
+            let room = Math.max(0, chatmsg.code.linesPerPage() - used);
+            if (room <= 0) {
+                chatmsg.code.appendHistory();
+                chatmsg.code.clearHistory();
+                wrapped = chatmsg.code.wrapLines(words, weight);
+                room = chatmsg.code.linesPerPage();
+            }
+            let first = wrapped.slice(0, room);
+            chatmsg.code.pendingLines = wrapped.slice(room);
+            chatmsg.code.pendingMore = more;
+            chatmsg.code.pendingColor = color;
+            chatmsg.code.pendingWeight = weight;
+            chatmsg.code.pendingSpeed = speed;
+            if (chatmsg.code.pendingLines.length > 0) more = false;
+            chatbox.custom.more = more;
+            chatmsg.code.prepareCurrent(first, more, color, weight);
             let token = chatmsg.code.updateToken;
 
             if (skipping) {
@@ -131,6 +149,11 @@ export class SceneDialogSpriteDialogBox1 {
         let chatstate = chatbox && chatbox.custom ? chatbox.custom.status : "";
         //if (flag) console.log(chatstate, flag, chatbox.custom.plot);
         if (chatstate == "done" || chatstate == "more" ) {
+            let chatmsg = spr.scene.sprites["vnt-dialog-text1"];
+            if (chatmsg && chatmsg.code && chatmsg.code.hasPending && chatmsg.code.hasPending()) {
+                chatmsg.code.showPendingPage();
+                return;
+            }
             let activePlotName = spr.scene.sys("vnt").getActivePlotName();
             let plotctx = activePlotName ? spr.scene.sprites[activePlotName] : null;
             if (plotctx) {
@@ -161,6 +184,7 @@ export class SceneDialogSpriteDialogBox1 {
 
             chatmsg.code.disableCurrent();
             chatmsg.code.clearHistory();
+            if (chatmsg.code.clearPending) chatmsg.code.clearPending();
 
             let showing = chatbox.active;
             let display = chatbox.get("display").object;

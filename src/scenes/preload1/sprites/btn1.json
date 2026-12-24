@@ -4,7 +4,7 @@
     "template": "vnt-img",
     "components": {
         "graphic": {
-            "image": "start-button.png"
+            "image": "start_btn.png"
         },
         "display": {
             "x": 650,

@@ -831,6 +831,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (chatmsg && chatmsg.code) {
 			chatmsg.code.disableCurrent();
 			chatmsg.code.clearHistory();
+			if (chatmsg.code.clearPending) chatmsg.code.clearPending();
 			chatmsg.code.current = [];
 		}
 		let chatbox: any = this.dialog;

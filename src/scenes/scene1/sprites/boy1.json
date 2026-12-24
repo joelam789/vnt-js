@@ -1,0 +1,22 @@
+{
+    "active": false,
+    "script": false,
+    "template": "vnt-img",
+    "components": {
+        "graphic": {
+            "image": "boy1.png"
+        },
+        "display": {
+            "x": 640,
+            "y": 360,
+            "scale": {
+                "x": 1.55,
+                "y": 1.55
+            }
+        },
+        "vnt": {
+            "speaker": "c2",
+            "speakerName": "翔太"
+        }
+    }
+}

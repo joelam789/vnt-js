@@ -1,0 +1,20 @@
+{
+    "active": false,
+    "script": false,
+    "template": "vnt-bg",
+    "components": {
+        "graphic": {
+            "image": "cg3.jpeg"
+        },
+        "display": {
+            "x": 640,
+            "y": 360,
+            "visible": true,
+            "alpha": 1,
+            "scale": {
+                "x": 1,
+                "y": 1
+            }
+        }
+    }
+}

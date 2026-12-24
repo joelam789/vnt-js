@@ -47,7 +47,7 @@ scale = 0.5 0.5
 
 # show-bg bg1
 
-# show-spine raptor roar 530 500
+<!-- # show-spine raptor roar 530 500 -->
 
 # show-btn btn4 btn1 btn2 btn3
 

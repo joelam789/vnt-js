@@ -79,7 +79,7 @@ c1
 ```
 
 - If the **first line** of a block is a character key (see [character](#character)), that character is speaking. Otherwise the block is narration.
-- Text is shown 4 lines per page. Click for the next page.
+- Text is shown 4 lines per page. Click for the next page. A line that is wider than the dialog box wraps automatically. If wrapping makes more lines than the page can hold, the extra lines continue on the next page.
 - **Commands in a dialog block run before its text**, even when written below it. In the example, the voice starts together with the text.
 - A line starting with `#` is a command. To show a `#`, write `\#`.
 

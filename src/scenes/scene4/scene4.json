@@ -1,0 +1,69 @@
+{
+    "ready": false,
+    "components": {
+        "display": {
+            "bgcolor": "#FFFFFF"
+        },
+        "mouse": {
+            "enabled": true,
+            "shareable": true,
+            "actions": [
+                "pointerdown"
+            ]
+        },
+        "event": {
+            "onPointerdown": "vnt.onSceneMapClick"
+        },
+        "vnt": {
+            "bg": "bg4",
+            "bgm": "",
+            "history": {
+                "box": "vnt-history-box1",
+                "plot": "",
+                "scene": ""
+            },
+            "dialog": "vnt-dialog-box1",
+            "savebox": "vnt-save-box1",
+            "loadbox": "load-box1",
+            "settingsbox": "vnt-settings-box1",
+            "flags": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ]
+        }
+    },
+    "script": false,
+    "preload": {
+        "movies": [],
+        "musics": [
+            "The_Long_Way_Back.mp3"
+        ],
+        "sounds": [],
+        "images": [
+            "bg4.jpeg",
+            "cg4.jpeg"
+        ],
+        "jsons": []
+    },
+    "scenes": [
+        "vnt-weather",
+        "vnt-info",
+        "vnt-dialog",
+        "vnt-save",
+        "vnt-history",
+        "vnt-settings",
+        "vnt-confirm"
+    ],
+    "systems": [
+        "motion",
+        "vnt"
+    ],
+    "sprites": [
+        "bg4",
+        "cg4",
+        "walk-home"
+    ]
+}

@@ -3,7 +3,7 @@
 bg1 = loading_bg.jpg
 
 ## image-button btn1
-img = start-button.png
+img = start_btn.png
 pos = 650 350
 scale = 0.5 0.5
 click = start-game
@@ -15,7 +15,7 @@ click = start-game
 # hide-img btn1
 
 ## open-preload
-scenes = vnt-weather vnt-info vnt-dialog vnt-save vnt-history vnt-settings vnt-confirm intro1 title1 scene1 scene2
+scenes = vnt-weather vnt-info vnt-dialog vnt-save vnt-history vnt-settings vnt-confirm intro1 title1 scene1 scene2 scene3 scene4 scene5
 finish = finish-preloading
 
 # jump common-end

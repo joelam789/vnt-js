@@ -4,7 +4,7 @@
     "template": "vnt-bg",
     "components": {
         "graphic": {
-            "image": "school_front_morning.jpg"
+            "image": "bg1.jpeg"
         },
         "display": {
             "x": 640,
