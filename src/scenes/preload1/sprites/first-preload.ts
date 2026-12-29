@@ -10,7 +10,6 @@ export class GamePlot {
             if (trans && trans.isWorking()) yield sprite.plot.wait("fade-in");
         }
         if (scene.sys("vnt").showBg(sprite, "bg1", undefined, "", false)) yield sprite.plot.wait("vnt-fx");
-        if (scene.sys("vnt").hideImg(sprite, "btn1", "", 0, -200, "")) yield sprite.plot.wait("vnt-fx");
         if (scene.sys("vnt").openPreload(sprite, "finish-preloading", ["vnt-weather", "vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings", "vnt-confirm", "vnt-gallery", "intro1", "title1", ], ["pack1.pack", "pack2.pack", "pack3.pack", ])) yield sprite.plot.wait("vnt-preload");
         sprite.active = false;
         scene.spr("finish-preloading").active = true;

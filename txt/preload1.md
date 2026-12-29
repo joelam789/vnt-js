@@ -12,8 +12,6 @@ click = start-game
 
 # show-bg bg1
 
-# hide-img btn1
-
 ## open-preload
 scenes = vnt-weather vnt-info vnt-dialog vnt-save vnt-history vnt-settings vnt-confirm vnt-gallery intro1 title1
 finish = finish-preloading

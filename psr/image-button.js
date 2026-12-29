@@ -8,7 +8,7 @@ const version = "0.0.1";
 function genJson(ctx, spr, img, pos, scale, click = "") {
     if (spr && img && ctx.subpath && ctx.setting) {
         let jsonobj = {
-            active: true, // image-button is shown by default
+            active: false, // hide by default
             script: click ? true : false,
             template: "vnt-img",
             components:

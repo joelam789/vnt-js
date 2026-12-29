@@ -225,7 +225,7 @@ click = start-new-game
 
 ### image-button
 
-以圖片作按鈕。**預設顯示**。
+以圖片作按鈕。預設隱藏，用 [`show-img`](#show-img) 顯示。
 
 ```markdown
 ## image-button btn1
@@ -538,8 +538,10 @@ finish = finish-preloading
 ### wait
 
 ```
-# wait <時間>
+# wait [時間]
 ```
+
+有寫時間時，等待指定的毫秒數。不寫任何參數時，等到玩家點擊一下才繼續。
 
 ---
 

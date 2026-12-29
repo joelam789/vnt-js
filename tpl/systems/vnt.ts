@@ -58,7 +58,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	uiRestoreTime: number = 0;
 	activeSounds: Array<string> = [];
 	activeSoundScales: any = {};
-	waitTimer: { sprite: any, remaining: number } = null;
+	waitTimer: { sprite: any, remaining: number, click?: boolean } = null;
 	movieToken: number = 0;
 	movieState: {
 		token: number,
@@ -1117,6 +1117,14 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (this.movieState && this.movieState.waiting) {
 			if (unlockGesture || this.movieNeedsGesture()) return;
 			this.finishMovie(true);
+			return;
+		}
+		if (this.waitTimer && this.waitTimer.click) {
+			if ((this.savebox && this.savebox.active)
+				|| (this.histbox && this.histbox.active)
+				|| (this.settingsbox && this.settingsbox.active)
+				|| this.isConfirmOpen()) return;
+			this.finishWait();
 			return;
 		}
         if (this.dialog && this.dialog.active) {
@@ -4011,10 +4019,12 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		return this.isLineRead(key, nextIdx);
 	}
 
-	wait(plotspr: any, ms: number): boolean {
-		if (!this.scene || !plotspr || !plotspr.plot || !ms || ms <= 0) return false;
+	wait(plotspr: any, ms?: number): boolean {
+		if (!this.scene || !plotspr || !plotspr.plot) return false;
+		let clickWait = ms == undefined || ms == null;
+		if (!clickWait && (!ms || ms <= 0)) return false;
 		if (this.canSkipWait(plotspr)) return false;
-		this.waitTimer = { sprite: plotspr, remaining: ms };
+		this.waitTimer = clickWait ? { sprite: plotspr, remaining: 0, click: true } : { sprite: plotspr, remaining: ms };
 		return true;
 	}
 
@@ -4043,6 +4053,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.finishWait();
 			return;
 		}
+		if (this.waitTimer.click) return;
 		this.waitTimer.remaining -= time;
 		if (this.waitTimer.remaining <= 0) {
 			this.finishWait();

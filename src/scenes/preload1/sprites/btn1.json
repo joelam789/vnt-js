@@ -1,5 +1,5 @@
 {
-    "active": true,
+    "active": false,
     "script": true,
     "template": "vnt-img",
     "components": {

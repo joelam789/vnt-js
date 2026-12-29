@@ -225,7 +225,7 @@ click = start-new-game
 
 ### image-button
 
-A picture used as a button. **Shown by default.**
+A picture used as a button. Hidden until [`show-img`](#show-img).
 
 ```markdown
 ## image-button btn1
@@ -538,8 +538,10 @@ Weather lasts until `weather off` (or `none`, `stop`) and is not carried to anot
 ### wait
 
 ```
-# wait <time>
+# wait [time]
 ```
+
+With a time, wait that many milliseconds. With no argument, wait until the player clicks.
 
 ---
 
