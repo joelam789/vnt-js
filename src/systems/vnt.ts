@@ -1346,19 +1346,87 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
-	openPreload(nextPlotName: string, preloadScenes: Array<string>) {
+	private setPreloadProgress(ratio: number, percentText: string) {
 		if (!this.scene) return;
+		let bar1 = this.scene.spr("vnt-preload-bar1");
+		let num1 = this.scene.spr("vnt-preload-num1");
+		let barObj = bar1 && bar1.get("display") ? bar1.get("display").object : null;
+		let numObj: any = num1 && num1.get("display") ? num1.get("display").object : null;
+		if (barObj) barObj.scale.x = 420 * ratio;
+		if (numObj) numObj.text = percentText;
+	}
+
+	private resolvePreloadPack(packName: string): string {
+		let name = packName ? packName : "";
+		if (!name) return "";
+		if (name.indexOf(".") < 0) name += ".pack";
+		let packs = this.scene && this.scene.game ? this.scene.game.packs : null;
+		let encrypted = false;
+		if (packs) {
+			for (let pack of packs) {
+				if (pack && pack.indexOf(".data") > 0) encrypted = true;
+			}
+		}
+		if (encrypted && name.indexOf(".data") < 0) name += ".data";
+		return name;
+	}
+
+	openPreload(plotSprite: OGE2D.Sprite, nextPlotName: string, preloadScenes: Array<string>, preloadPacks?: Array<string>): boolean {
+		if (!this.scene || !plotSprite) return false;
 		let bg1 = this.scene.spr("vnt-preload-bg1");
 		let bar1 = this.scene.spr("vnt-preload-bar1");
 		let num1 = this.scene.spr("vnt-preload-num1");
-		if (bg1 && bar1 && num1) {
-			this.setToCenter(bg1, bar1, num1);
-			bar1.code.nextPlotName = nextPlotName;
-			bar1.code.preloadScenes = preloadScenes;
-			bg1.active = true;
-			num1.active = true;
-			bar1.active = true;
+		if (!bg1 || !bar1 || !num1) return false;
+
+		this.setToCenter(bg1, bar1, num1);
+		let bgObj = bg1.get("display") ? bg1.get("display").object : null;
+		let barObj = bar1.get("display") ? bar1.get("display").object : null;
+		if (barObj) {
+			barObj.scale.x = 5;
+			if (bgObj) barObj.x = bgObj.x - 220 + 10;
 		}
+		this.setPreloadProgress(0, "0%");
+		bg1.active = true;
+		num1.active = true;
+		bar1.active = true;
+
+		let scene = this.scene;
+		let scenes = preloadScenes ? preloadScenes : [];
+		let finishLoading = () => {
+			this.setPreloadProgress(1, "100%");
+			if (plotSprite.plot) plotSprite.plot.signal("vnt-preload");
+		};
+		let loadScenes = (packed: boolean) => {
+			scene.game.loadScenes(scenes, () => {
+				console.log("finished loading scenes");
+				finishLoading();
+			}, (percentage) => {
+				let ratio = packed ? 0.5 + percentage / 100.0 / 2 : percentage / 100.0;
+				this.setPreloadProgress(ratio, percentage + "%");
+			});
+		};
+
+		let preload = scene.game.lib("preload");
+		let packFiles: Array<string> = [];
+		let packNames = preloadPacks && preloadPacks.length > 0 ? preloadPacks : ["pack1.pack", "pack2.pack", "pack3.pack"];
+		for (let packName of packNames) {
+			let packFile = this.resolvePreloadPack(packName);
+			if (packFile && packFiles.indexOf(packFile) < 0) packFiles.push(packFile);
+		}
+		if (packFiles.length > 0 && preload) {
+			preload.loadPacks(packFiles, () => {
+				console.log("finished loading packages");
+				loadScenes(true);
+			}, (current: number, total: number) => {
+				if (current > 0 && total > 0) {
+					let ratio = current / total / 2.0;
+					this.setPreloadProgress(ratio, Math.round(current / total * 100) + "%");
+				}
+			});
+		} else {
+			loadScenes(false);
+		}
+		return true;
 	}
 
 	closePreload() {
