@@ -262,7 +262,7 @@ scale = 0.5 0.5
 
 ### open-preload
 
-Shows the loading screen, loads the packs named in `packs`, then preloads the scenes named in `scenes`, and finally starts the `finish` plot. Write it inside a plot. If `packs` is omitted, `pack1.pack`, `pack2.pack`, and `pack3.pack` are loaded.
+Shows the loading screen, loads the packs named in `packs`, then preloads the scenes named in `scenes`. When loading finishes, the next command runs. Write it inside a plot. If `packs` is omitted, `pack1.pack`, `pack2.pack`, and `pack3.pack` are loaded.
 
 ```markdown
 ### plot first-preload
@@ -270,7 +270,8 @@ Shows the loading screen, loads the packs named in `packs`, then preloads the sc
 ## open-preload
 scenes = vnt-dialog vnt-save intro1 title1
 packs = pack1.pack pack2.pack pack3.pack
-finish = finish-preloading
+
+# close-preload
 ```
 
 Close the loading screen with [`close-preload`](#close-preload).

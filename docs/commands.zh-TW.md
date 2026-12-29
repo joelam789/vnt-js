@@ -262,7 +262,7 @@ scale = 0.5 0.5
 
 ### open-preload
 
-顯示載入畫面，先載入 `packs` 指定的 pack，再預先載入 `scenes` 指定的場景，完成後啟動 `finish` 指定的 plot。這個區塊要寫在某個 plot 裡面。沒寫 `packs` 時，預設載入 `pack1.pack`、`pack2.pack`、`pack3.pack`。
+顯示載入畫面，先載入 `packs` 指定的 pack，再預先載入 `scenes` 指定的場景。載入完成後，繼續執行下一句命令。這個區塊要寫在某個 plot 裡面。沒寫 `packs` 時，預設載入 `pack1.pack`、`pack2.pack`、`pack3.pack`。
 
 ```markdown
 ### plot first-preload
@@ -270,7 +270,8 @@ scale = 0.5 0.5
 ## open-preload
 scenes = vnt-dialog vnt-save intro1 title1
 packs = pack1.pack pack2.pack pack3.pack
-finish = finish-preloading
+
+# close-preload
 ```
 
 用 [`close-preload`](#close-preload) 關閉載入畫面。

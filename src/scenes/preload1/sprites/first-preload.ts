@@ -10,14 +10,13 @@ export class GamePlot {
             if (trans && trans.isWorking()) yield sprite.plot.wait("fade-in");
         }
         if (scene.sys("vnt").showBg(sprite, "bg1", undefined, "", false)) yield sprite.plot.wait("vnt-fx");
-        if (scene.sys("vnt").openPreload(sprite, "finish-preloading", ["vnt-weather", "vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings", "vnt-confirm", "vnt-gallery", "intro1", "title1", ], ["pack1.pack", "pack2.pack", "pack3.pack", ])) yield sprite.plot.wait("vnt-preload");
-        sprite.active = false;
-        scene.spr("finish-preloading").active = true;
-        return;
+        if (scene.sys("vnt").openPreload(sprite, ["vnt-weather", "vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings", "vnt-confirm", "vnt-gallery", "intro1", "title1", ], ["pack1.pack", "pack2.pack", "pack3.pack", ])) yield sprite.plot.wait("vnt-preload");
+        scene.sys("vnt").closePreload();
+        if (scene.sys("vnt").showImg(sprite, "btn1", null, null, "", 0, 0, "")) yield sprite.plot.wait("vnt-fx");
         sprite.active = false;
         scene.sys("vnt").openPlot("common-end");
         return;
         sprite.active = false;
-        scene.spr("finish-preloading").active = true;
+        scene.spr("start-game").active = true;
     }
 }

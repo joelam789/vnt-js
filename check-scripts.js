@@ -500,9 +500,8 @@ exports.check = function (files, options) {
                 let click = values.get("click");
                 if (click) need(click.no, ["plot"], click.value, "click of " + section);
             } else if (section === "open-preload") {
-                let scenes = values.get("scenes"), finish = values.get("finish");
+                let scenes = values.get("scenes");
                 if (scenes) for (let name of split(scenes.value)) needScene(scenes.no, name, "## open-preload");
-                if (finish) need(finish.no, ["plot"], finish.value, "## open-preload");
             } else if (section === "choice-and-branch") {
                 checkChoices(lines);
             }

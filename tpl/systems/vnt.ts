@@ -1379,7 +1379,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		return name;
 	}
 
-	openPreload(plotSprite: OGE2D.Sprite, nextPlotName: string, preloadScenes: Array<string>, preloadPacks?: Array<string>): boolean {
+	openPreload(plotSprite: OGE2D.Sprite, preloadScenes: Array<string>, preloadPacks?: Array<string>): boolean {
 		if (!this.scene || !plotSprite) return false;
 		let bg1 = this.scene.spr("vnt-preload-bg1");
 		let bar1 = this.scene.spr("vnt-preload-bar1");
