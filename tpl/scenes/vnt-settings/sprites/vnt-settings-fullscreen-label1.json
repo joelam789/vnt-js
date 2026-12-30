@@ -4,7 +4,7 @@
     "template": "vnt-btn-text",
     "components": {
         "text": {
-            "content": "Fullscreen",
+            "content": "<t>ui.settings.fullscreen</t>",
             "style": {
                 "fontSize": 18
             }

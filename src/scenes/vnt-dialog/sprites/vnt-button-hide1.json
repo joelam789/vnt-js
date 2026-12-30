@@ -7,7 +7,7 @@
     {
 		"text":
         {
-            "content": "Hide",
+            "content": "<t>ui.dialog.hide</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

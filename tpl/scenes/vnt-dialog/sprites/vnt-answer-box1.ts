@@ -2,6 +2,7 @@ export class SceneDialogSpriteAnswerBox1 {
 
     selected = 0;
     answering = false;
+    i18nOptions: Array<string> = null;
     textRelativeX = 50;
     textRelativeY = 20;
     cursorRelativeX = 30;
@@ -39,6 +40,8 @@ export class SceneDialogSpriteAnswerBox1 {
             textDisplay.x = posX + this.textRelativeX;
             textDisplay.y = posY + this.textRelativeY;
             textDisplay.text = line;
+            if (!text.custom) text.custom = {};
+            text.custom.flag = idx;
             text.active = true;
             if (idx == 1) {
                 let cursor = scene.sprites["vnt-answer-cursor1"];
@@ -52,6 +55,22 @@ export class SceneDialogSpriteAnswerBox1 {
             posY += gap;
         }
         this.answering = true;
+        this.i18nOptions = lines ? lines.slice() : [];
+    }
+
+    // Choice text is stored already translated; redraw it from the source lines.
+    relanguage() {
+        if (!this.answering || !this.i18nOptions) return;
+        let spr = (this as any).owner;
+        let vntSys: any = spr.scene.sys("vnt");
+        let pool = spr.scene.pools["vnt-answer-text1"];
+        if (!pool) return;
+        for (let text of pool) {
+            if (!text.active || !text.custom || !text.custom.flag) continue;
+            let source = this.i18nOptions[text.custom.flag - 1];
+            if (typeof source !== "string") continue;
+            text.get("display").object.text = (vntSys && vntSys.formatText) ? vntSys.formatText(source) : source;
+        }
     }
 
     close() {

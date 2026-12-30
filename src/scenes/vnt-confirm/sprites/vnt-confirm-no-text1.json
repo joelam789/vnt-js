@@ -7,7 +7,7 @@
 	{
 		"text":
 		{
-			"content": "No",
+			"content": "<t>ui.confirm.no</t>",
 			"style":
 			{
 				"fontSize": 20,

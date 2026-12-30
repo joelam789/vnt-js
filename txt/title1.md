@@ -16,32 +16,32 @@ click = start-new-game
 ## button btn4
 tpl = vnt-my-box vnt-my-text
 rect = 865 270 180 60
-text = Continue
+text = <t>title1.btn4</t>
 click = continue-game
 requires = auto-save
 
 ## button btn1
 tpl = vnt-my-box vnt-my-text
 rect = 865 180 180 60
-text = Start New Game
+text = <t>title1.btn1</t>
 click = start-new-game
 
 ## button btn2
 tpl = vnt-my-box vnt-my-text
 rect = 865 360 180 60
-text = Load Games
+text = <t>title1.btn2</t>
 click = load-old-ones
 
 ## button btn5
 tpl = vnt-my-box vnt-my-text
 rect = 865 450 180 60
-text = Gallery
+text = <t>title1.btn5</t>
 click = open-gallery
 
 ## button btn3
 tpl = vnt-my-box vnt-my-text
 rect = 865 540 180 60
-text = Settings
+text = <t>title1.btn3</t>
 click = open-settings
 
 ## spine raptor

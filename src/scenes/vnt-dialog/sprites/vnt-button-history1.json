@@ -7,7 +7,7 @@
     {
         "text":
         {
-            "content": "History",
+            "content": "<t>ui.dialog.history</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

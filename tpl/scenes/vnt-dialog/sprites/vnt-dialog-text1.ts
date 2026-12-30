@@ -361,6 +361,7 @@ export class SceneDialogSpriteDialogMsg1 {
         if (chatbox && chatbox.custom) {
             chatbox.custom.status = "open";
             chatbox.custom.more = more;
+            chatbox.custom.i18nShownPage = (chatbox.custom.i18nShownPage || 0) + 1;
         }
         msgspr.active = true;
         let token = this.updateToken;

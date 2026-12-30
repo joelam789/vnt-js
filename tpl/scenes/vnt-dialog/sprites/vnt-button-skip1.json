@@ -7,7 +7,7 @@
     {
 		"text":
         {
-            "content": "Skip",
+            "content": "<t>ui.dialog.skip</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

@@ -19,6 +19,7 @@ Scripts are Markdown files in `txt/`. This document covers every section type an
 9. [Interface](#9-interface)
 10. [Easing names](#10-easing-names)
 11. [Building and checking](#11-building-and-checking)
+12. [Languages](#12-languages)
 
 ---
 
@@ -82,6 +83,7 @@ c1
 - Text is shown 4 lines per page. Click for the next page. A line that is wider than the dialog box wraps automatically. If wrapping makes more lines than the page can hold, the extra lines continue on the next page.
 - **Commands in a dialog block run before its text**, even when written below it. In the example, the voice starts together with the text.
 - A line starting with `#` is a command. To show a `#`, write `\#`.
+- `<t>key</t>` shows text from the language pack. Dialog keys are usually `scene.plot.number`.
 
 ### Showing variables
 
@@ -135,11 +137,11 @@ With a character key, the image stays at full brightness while that character sp
 
 ```markdown
 ## character
-c1 = Cindy Lam
+c1 = <t>char.c1</t>
 ? = ???
 ```
 
-`<key> = <displayed name>`.
+`<key> = <displayed name>`. The displayed name can be `<t>char.c1</t>`.
 
 ### style
 
@@ -212,7 +214,7 @@ A button with a text label. Hidden until [`show-btn`](#show-btn).
 ## button btn1
 tpl = vnt-my-box vnt-my-text
 rect = 865 270 180 60
-text = Start New Game
+text = <t>title1.btn1</t>
 click = start-new-game
 ```
 
@@ -220,7 +222,7 @@ click = start-new-game
 |---|---|
 | `tpl` | Required. Templates for the box and the label |
 | `rect` | `x y width height`; `x y` is the top-left corner. Default `0 0 120 60` |
-| `text` | Label |
+| `text` | Label, or `<t>scene.button</t>` |
 | `click` | Plot to start when clicked |
 
 ### image-button
@@ -305,9 +307,9 @@ Shows choices. The header lists the plot for each choice, followed by one choice
 
 ```markdown
 ## choice-and-branch a1 a2 a3(times > 1)
-Historical stories
-Science fiction
-Horror stories
+<t>scene3.overlook.17</t>
+<t>scene3.overlook.18</t>
+<t>scene3.overlook.19</t>
 ```
 
 - A `(condition)` after a plot name shows that choice only when the condition is true.
@@ -642,3 +644,48 @@ txt/scene1.md:148: undefined plot "nowhere" in # jump
 ```
 
 It checks jump and scene targets, aliases, variables, expressions, mistyped commands and missing arguments. It does not check that asset files exist, or names used inside JavaScript blocks.
+
+---
+
+## 12. Languages
+
+Language packs live in `txt/i18n/<language>.json`, nested by the dots in each key. The default language is `game.components.vnt.language` in `txt/config.json`, and the available languages are listed in `languages`. If `language` is omitted, the default is `en`. The game starts in this default language, unless settings already saved a language. The browser language is not used.
+
+```json
+"language": "en",
+"languages": ["zh-TW", "en"]
+```
+
+```json
+{
+    "char": { "c1": "Haru", "c2": "Shota" },
+    "scene1": {
+        "classroom": {
+            "1": "The setting sun slanted into the classroom."
+        }
+    }
+}
+```
+
+Scripts still refer to the language pack with `<t>key</t>`, and the key stays in dotted form such as `char.c1` or `scene1.classroom.1`. At runtime the tag is replaced with the text for the current language. If that language has no entry, the default language is used. If neither has the key, the key itself is shown.
+
+```markdown
+## character
+c1 = <t>char.c1</t>
+
+### plot classroom
+
+<t>scene1.classroom.1</t>
+
+c2
+<t>scene1.classroom.2</t>
+```
+
+- Dialog and choices: `scene.plot.number`, starting at 1 in each plot.
+- Character names: `char.c1`.
+- Script buttons: `scene.button`, such as `title1.btn1`.
+- Interface text: keys such as `ui.settings.title`. Template buttons, settings, save slots, gallery, and confirm text use these keys too.
+
+The default-language strings live in the matching pack, for example `txt/i18n/en.json`.
+
+The settings page can change the language. The left and right arrows cycle through `languages`, and the page shows each language's own name, for example `English` for `en` and `繁體中文` for `zh-TW`. OK keeps the choice; Cancel restores the language from before the page was opened.

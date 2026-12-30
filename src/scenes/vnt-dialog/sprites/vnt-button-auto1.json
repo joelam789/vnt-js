@@ -7,7 +7,7 @@
     {
 		"text":
         {
-            "content": "Auto",
+            "content": "<t>ui.dialog.auto</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

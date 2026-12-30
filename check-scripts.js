@@ -1,4 +1,6 @@
 
+const fs = require("fs");
+
 // Finds names that the scripts in ./txt/ use but never define (jump targets, choice
 // branches, aliases, call targets, variables ...), and reports them with file and line.
 //
@@ -255,9 +257,42 @@ function readDefinitions(file, options) {
 // files: [{ name: "scene1", path: "txt/scene1.md", items: [...] }], in generation order
 // options: { parsers, readValue, sceneNames, variables }
 // Returns [{ file, line, message }].
+function flattenLanguagePack(obj, prefix, pack) {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return pack;
+    let keys = Object.keys(obj);
+    for (let i = 0; i < keys.length; i++) {
+        let key = keys[i];
+        let path = prefix ? prefix + "." + key : key;
+        if (typeof obj[key] === "string") pack[path] = obj[key];
+        else flattenLanguagePack(obj[key], path, pack);
+    }
+    return pack;
+}
+
+function readDefaultLanguagePack() {
+    let language = "en";
+    try {
+        let config = JSON.parse(fs.readFileSync("./txt/config.json", "utf8"));
+        let configured = config && config.game && config.game.components && config.game.components.vnt
+            ? config.game.components.vnt.language : "";
+        if (typeof configured === "string" && /^[A-Za-z][A-Za-z0-9_-]*$/.test(configured.trim()))
+            language = configured.trim();
+    } catch (e) { /* keep the built-in default */ }
+    let file = "./txt/i18n/" + language + ".json";
+    if (!fs.existsSync(file)) return { language: language, pack: null };
+    try {
+        let pack = JSON.parse(fs.readFileSync(file, "utf8"));
+        if (!pack || typeof pack !== "object" || Array.isArray(pack)) pack = {};
+        return { language: language, pack: flattenLanguagePack(pack, "", {}) };
+    } catch (e) {
+        return { language: language, pack: null };
+    }
+}
+
 exports.check = function (files, options) {
     let errors = [];
     let seenErrors = new Set();
+    let languagePack = readDefaultLanguagePack();
 
     let definitions = files.map((file) => readDefinitions(file, options));
     let globals = new Set(options.variables || []);
@@ -344,6 +379,21 @@ exports.check = function (files, options) {
         }
 
         function checkText(no, text) {
+            let resolved = text;
+            let re = /<t>\s*([^<]+?)\s*<\/t>/g, m;
+            let used = false;
+            while ((m = re.exec(text))) {
+                used = true;
+                let key = m[1].trim();
+                if (!languagePack.pack) {
+                    report(no, "language pack txt/i18n/" + languagePack.language + ".json is missing");
+                    continue;
+                }
+                if (typeof languagePack.pack[key] !== "string")
+                    report(no, "missing language key \"" + key + "\" in txt/i18n/" + languagePack.language + ".json");
+                else resolved = resolved.split(m[0]).join(languagePack.pack[key]);
+            }
+            if (used) text = resolved;
             for (let expr of readTextExprs(text)) {
                 // Text which is not an expression is shown as written.
                 let names = readExprNames(expr);
@@ -496,9 +546,12 @@ exports.check = function (files, options) {
             let entries = readEntries(lines), values = entryMap(lines);
             if (ALIAS_SECTIONS.indexOf(section) >= 0) {
                 for (let entry of entries) seen[section].add(entry.key);
+                if (section === "character") for (let entry of entries) checkText(entry.no, entry.value);
             } else if (section === "button" || section === "image-button") {
                 let click = values.get("click");
                 if (click) need(click.no, ["plot"], click.value, "click of " + section);
+                let label = values.get("text");
+                if (label) checkText(label.no, label.value);
             } else if (section === "open-preload") {
                 let scenes = values.get("scenes");
                 if (scenes) for (let name of split(scenes.value)) needScene(scenes.no, name, "## open-preload");

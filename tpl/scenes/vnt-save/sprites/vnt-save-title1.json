@@ -7,7 +7,7 @@
     {
 		"text":
         {
-            "content": "Save Game",
+            "content": "<t>ui.save.title</t>",
             "style":
             {
                 "fontSize": 32

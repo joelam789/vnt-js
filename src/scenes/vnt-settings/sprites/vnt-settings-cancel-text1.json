@@ -4,7 +4,7 @@
     "template": "vnt-btn-text",
     "components": {
         "text": {
-            "content": "Cancel"
+            "content": "<t>ui.common.cancel</t>"
         },
         "display": {
             "parent": "vnt-settings-cancel1",

@@ -4,7 +4,7 @@
     "template": "vnt-text",
     "components": {
         "text": {
-            "content": "CG Gallery",
+            "content": "<t>ui.gallery.title</t>",
             "style": {
                 "fontFamily": "Verdana",
                 "fontSize": 32,

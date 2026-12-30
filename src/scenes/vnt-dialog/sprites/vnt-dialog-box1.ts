@@ -33,6 +33,17 @@ export class SceneDialogSpriteDialogBox1 {
             chatbox.custom.status = "open";
             chatbox.custom.more = more;
             chatbox.custom.plot = plotspr.name;
+            // Keep the source line, including <t> keys, so a language change can redraw it.
+            if (!more || !chatbox.custom.i18nPage) chatbox.custom.i18nPage = [];
+            chatbox.custom.i18nPage.push({
+                speaker: speaker,
+                words: words ? words.slice() : [],
+                more: more,
+                color: color,
+                weight: weight
+            });
+            chatbox.custom.i18nSpeed = speed;
+            chatbox.custom.i18nShownPage = 0;
 
             let vntSys: any = plotspr.scene.sys("vnt");
             // Fill in {variable} before anything displays, measures or records the text.
@@ -185,6 +196,10 @@ export class SceneDialogSpriteDialogBox1 {
             chatmsg.code.disableCurrent();
             chatmsg.code.clearHistory();
             if (chatmsg.code.clearPending) chatmsg.code.clearPending();
+            if (chatbox.custom) {
+                chatbox.custom.i18nPage = null;
+                chatbox.custom.i18nShownPage = 0;
+            }
 
             let showing = chatbox.active;
             let display = chatbox.get("display").object;
@@ -241,12 +256,94 @@ export class SceneDialogSpriteDialogBox1 {
         if (chatmsg) chatmsg.clearHistory();
     }
 
+    // Redraw the line on screen in the current language. The plot stays where it is.
+    relanguage() {
+        let spr = (this as any).owner;
+        let chatbox = spr.scene.sprites["vnt-dialog-box1"];
+        let chatmsg = spr.scene.sprites["vnt-dialog-text1"];
+        let chatguy = spr.scene.sprites["vnt-dialog-speaker1"];
+        let cursor = spr.scene.sprites["vnt-dialog-cursor1"];
+        if (!chatbox || !chatbox.active || !chatbox.custom || !chatmsg || !chatmsg.code) return;
+        let page = chatbox.custom.i18nPage;
+        if (!page || page.length <= 0) return;
+
+        let vntSys: any = spr.scene.sys("vnt");
+        let format = (text: string) => (vntSys && vntSys.formatText) ? vntSys.formatText(text) : text;
+        let last = page[page.length - 1];
+        let speaker = last && last.speaker ? format(last.speaker) : "";
+        if (chatguy) chatguy.get("display").object.text = speaker;
+        if (vntSys && vntSys.applySpeakerFocus) vntSys.applySpeakerFocus(speaker);
+
+        let status = chatbox.custom.status;
+        let cursorWasOn = !!(cursor && cursor.active);
+        chatmsg.code.disableCurrent();
+        chatmsg.code.clearHistory();
+        if (chatmsg.code.clearPending) chatmsg.code.clearPending();
+
+        for (let i = 0; i < page.length - 1; i++) {
+            let frag = page[i];
+            let words = (frag.words || []).map((word) => format(word));
+            chatmsg.code.prepareCurrent(words, true, frag.color, frag.weight);
+            chatmsg.code.enableCurrent();
+            chatmsg.code.appendHistory();
+        }
+
+        let words = (last.words || []).map((word) => format(word));
+        let wrapped = chatmsg.code.wrapLines(words, last.weight);
+        let cap = chatmsg.code.linesPerPage();
+        let used = chatmsg.code.history.length;
+        if (chatmsg.code.wrapLeadBreak) used += 1;
+        let room = Math.max(0, cap - used);
+        if (room <= 0) {
+            chatmsg.code.appendHistory();
+            chatmsg.code.clearHistory();
+            wrapped = chatmsg.code.wrapLines(words, last.weight);
+            room = cap;
+        }
+        let pages: Array<Array<string>> = [];
+        pages.push(wrapped.slice(0, room));
+        for (let i = room; i < wrapped.length; i += cap) pages.push(wrapped.slice(i, i + cap));
+        if (pages.length <= 0) pages.push([""]);
+        let pageNo = chatbox.custom.i18nShownPage || 0;
+        if (pageNo >= pages.length) pageNo = pages.length - 1;
+        if (pageNo < 0) pageNo = 0;
+        chatbox.custom.i18nShownPage = pageNo;
+        if (pageNo > 0) chatmsg.code.clearHistory();
+
+        let chunk = pages[pageNo];
+        let lastPage = pageNo === pages.length - 1;
+        let more = lastPage ? !!last.more : false;
+        let rest: Array<string> = [];
+        for (let i = pageNo + 1; i < pages.length; i++) rest.push(...pages[i]);
+        chatmsg.code.pendingLines = rest;
+        chatmsg.code.pendingMore = !!last.more;
+        chatmsg.code.pendingColor = last.color;
+        chatmsg.code.pendingWeight = last.weight;
+        chatmsg.code.pendingSpeed = chatbox.custom.i18nSpeed || 50;
+
+        chatmsg.code.prepareCurrent(chunk, more, last.color, last.weight);
+        chatmsg.code.enableCurrent();
+        chatmsg.active = true;
+        chatbox.custom.more = more;
+        if (status === "open") chatbox.custom.status = more && rest.length <= 0 ? "more" : "done";
+        if (cursor) {
+            let showCursor = cursorWasOn || status === "open";
+            if (chatbox.custom.status === "more") showCursor = false;
+            cursor.active = showCursor && chatbox.custom.status !== "more";
+            if (cursor.active && vntSys && vntSys.placeDialogCursor) vntSys.placeDialogCursor();
+        }
+    }
+
     answer(spr, options: Array<string>, gap = 80) {
         let answer1 = spr.scene.spr("vnt-answer-box1").code;
         let vntSys: any = spr.scene.sys("vnt");
+        let source = options ? options.slice() : [];
         if (vntSys && vntSys.formatText) options = options.map((option) => vntSys.formatText(option));
         if (vntSys && vntSys.onAnswerOpen) vntSys.onAnswerOpen(options);
-        if (answer1) answer1.open(spr, options, gap);
+        if (answer1) {
+            answer1.open(spr, options, gap);
+            answer1.i18nOptions = source;
+        }
     }
     
     onPointerup(spr, event) {

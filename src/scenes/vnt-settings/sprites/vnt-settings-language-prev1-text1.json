@@ -1,0 +1,20 @@
+{
+    "active": true,
+    "script": false,
+    "template": "vnt-btn-text",
+    "components": {
+        "text": {
+            "content": "⯇"
+        },
+        "display": {
+            "parent": "vnt-settings-language-prev1",
+            "layer": "ui2",
+            "x": 26,
+            "y": 20,
+            "anchor": {
+                "x": 0.5,
+                "y": 0.5
+            }
+        }
+    }
+}

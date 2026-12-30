@@ -11,15 +11,15 @@ export class GamePlot {
         }
         if (scene.sys("vnt").showBg(sprite, "bg5", undefined, "", false)) yield sprite.plot.wait("vnt-fx");
         scene.sys("vnt").playBgm("The_Long_Way_Back", 1200);
-        dialog.open(sprite, "", ["櫻花花瓣在晚風裡輕輕落下。屬於他們的春天，才正要開始。", ]);
+        dialog.open(sprite, "", ["<t>scene5.ending.1</t>", ]);
         yield sprite.plot.wait();
-        dialog.open(sprite, "", ["「THE END」", ]);
+        dialog.open(sprite, "", ["<t>scene5.ending.2</t>", ]);
         yield sprite.plot.wait();
-        dialog.open(sprite, "", ["... ...", ]);
+        dialog.open(sprite, "", ["<t>scene5.ending.3</t>", ]);
         yield sprite.plot.wait();
-        dialog.open(sprite, "", ["Credits", "美術：Gemini", "音樂：Gemini", "劇本：Gemini", ]);
+        dialog.open(sprite, "", ["<t>scene5.ending.4</t>", "<t>scene5.ending.5</t>", "<t>scene5.ending.6</t>", "<t>scene5.ending.7</t>", ]);
         yield sprite.plot.wait();
-        dialog.open(sprite, "", ["程式：Cursor", "時間：2026年12月", ]);
+        dialog.open(sprite, "", ["<t>scene5.ending.8</t>", "<t>scene5.ending.9</t>", ]);
         yield sprite.plot.wait();
         scene.sys("vnt").stopBgm(1600);
         if (scene.sys("vnt").wait(sprite, 800)) yield sprite.plot.wait("vnt-wait");

@@ -82,6 +82,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	saveitem: OGE2D.Sprite = null;
 	loadsave: boolean = false;
 	profile: any = null;
+	defaultLanguage: string = "en";
+	language: string = "en";
+	languages: Array<string> = [];
+	private dictionaries: { [lang: string]: { [key: string]: string } } = {};
 	gamepad: any = null;
 	keyboard: any = null;
 	holdon: boolean = false;
@@ -110,7 +114,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	snowFlakes: Array<{ spr: OGE2D.Sprite, baseX: number, phase: number, sway: number, spin: number, vy: number }> = [];
 	rainDrops: Array<{ spr: OGE2D.Sprite, vy: number }> = [];
 
-	init(game: OGE2D.Game): boolean {
+	init(game: OGE2D.Game): Promise<boolean> {
 		//this.clearSavedRecords();
 		this.profile = game.components.vnt;
 		// Read once here: loading a save replaces game.components.vnt with the saved copy.
@@ -126,12 +130,16 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.globalsStorageKey = "vnt-" + (game && game.name ? game.name : "game") + "-globals";
 		this.playVarDefaults = JSON.parse(JSON.stringify(game && game.components && game.components["vars"] ? game.components["vars"] : {}));
 		this.loadGlobals(game);
+		this.setupLanguage(game);
 		this.bindContextMenu(game);
 		this.bindMovieUnlockGesture();
 		this.bindRollbackInput(game);
 		this.fitCanvas(game);
-		console.log("vnt system is loaded successfully");
-		return true;
+		return this.loadLanguagePacks(game).then(() => {
+			this.loadSavedLanguage();
+			console.log("vnt system is loaded successfully");
+			return true;
+		});
 	}
 
 	activate(scene: OGE2D.Scene) {
@@ -203,6 +211,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.applyDialogChrome();
 		}
 		this.fitCanvas(scene ? scene.game : null);
+		this.applyLanguage();
 		// The new scene was just added above the held picture. Put the picture back on top
 		// before the next frame, or the half-restored scene would flash through.
 		if (this.frozenCover) this.showReplayCover();
@@ -212,6 +221,13 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.hideWeather();
 		// Back on the title screen, the story played so far is over.
 		if (scene.name === "title1") this.forgetRollback();
+	}
+
+	// Scene reset reloads sprite text from JSON, after activate has already run.
+	refresh(scene: OGE2D.Scene) {
+		this.scene = scene;
+		this.applyLanguage();
+		this.refreshLanguageUi();
 	}
 
 	// Called by the engine when any sprite becomes active.
@@ -1198,8 +1214,162 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	private readLanguageName(value: any): string {
+		if (typeof value !== "string") return "";
+		let name = value.trim();
+		if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) return "";
+		return name;
+	}
+
+	private setupLanguage(game: OGE2D.Game) {
+		let conf = game && game.components ? game.components["vnt"] : null;
+		let fallback = this.readLanguageName(conf && conf.language) || "en";
+		this.defaultLanguage = fallback;
+		this.language = fallback;
+		this.languages = [];
+		this.dictionaries = {};
+		let listed = conf && Array.isArray(conf.languages) ? conf.languages : [];
+		for (let i = 0; i < listed.length; i++) {
+			let name = this.readLanguageName(listed[i]);
+			if (name && this.languages.indexOf(name) < 0) this.languages.push(name);
+		}
+		if (this.languages.indexOf(this.defaultLanguage) < 0) this.languages.unshift(this.defaultLanguage);
+	}
+
+	// Nested packs use dotted keys: { char: { c1: "Haru" } } becomes "char.c1".
+	// A flat entry such as "char.c1" still loads as that same key.
+	private readDictionary(obj: any, prefix: string = "", dict: { [key: string]: string } = null): { [key: string]: string } {
+		if (!dict) dict = {};
+		if (!obj || typeof obj !== "object" || Array.isArray(obj)) return dict;
+		let keys = Object.keys(obj);
+		for (let i = 0; i < keys.length; i++) {
+			let key = keys[i];
+			let path = prefix ? prefix + "." + key : key;
+			let value = obj[key];
+			if (typeof value === "string") dict[path] = value;
+			else this.readDictionary(value, path, dict);
+		}
+		return dict;
+	}
+
+	private loadLanguagePacks(game: OGE2D.Game): Promise<boolean> {
+		let json = game && game.lib ? game.lib("json") : null;
+		let langs = this.languages.slice();
+		let loads: Array<Promise<void>> = [];
+		for (let i = 0; i < langs.length; i++) {
+			let lang = langs[i];
+			loads.push(new Promise((resolve) => {
+				if (!json || !json.loadJson) {
+					this.dictionaries[lang] = {};
+					resolve();
+					return;
+				}
+				json.loadJson("json/i18n/" + lang + ".json", (obj) => {
+					this.dictionaries[lang] = this.readDictionary(obj);
+					if (!obj) console.warn("language pack missing: " + lang);
+					resolve();
+				});
+			}));
+		}
+		return Promise.all(loads).then(() => true);
+	}
+
+	getDefaultLanguage(): string {
+		return this.defaultLanguage;
+	}
+
+	getLanguage(): string {
+		return this.language;
+	}
+
+	setLanguage(lang: string): boolean {
+		let name = this.readLanguageName(lang);
+		if (!name || this.languages.indexOf(name) < 0) return false;
+		this.language = name;
+		this.applyLanguage();
+		this.refreshLanguageUi();
+		return true;
+	}
+
+	languageDisplayName(lang: string = this.language): string {
+		let names = {
+			"en": "English",
+			"zh-TW": "繁體中文",
+			"zh-CN": "简体中文",
+			"zh": "中文",
+			"ja": "日本語",
+			"ko": "한국어"
+		};
+		return names[lang] || lang || "";
+	}
+
+	shiftLanguage(delta: number) {
+		if (!this.languages.length) return;
+		let idx = this.languages.indexOf(this.language);
+		if (idx < 0) idx = 0;
+		let count = this.languages.length;
+		let next = ((idx + delta) % count + count) % count;
+		this.setLanguage(this.languages[next]);
+	}
+
+	private refreshLanguageUi() {
+		if (!this.scene) return;
+		if (this.settingsbox && this.settingsbox.active) this.refreshSettingsUI();
+		if (this.savebox && this.savebox.active) {
+			this.refreshSaveItems();
+			this.setSpriteText("vnt-save-title1", this.t(this.loadsave ? "ui.load.title" : "ui.save.title"));
+		}
+		let dialog: any = this.scene.sprites ? this.scene.sprites["vnt-dialog-box1"] : null;
+		if (dialog && dialog.code && dialog.code.relanguage) dialog.code.relanguage();
+		let answer: any = this.scene.sprites ? this.scene.sprites["vnt-answer-box1"] : null;
+		if (answer && answer.code && answer.code.relanguage) answer.code.relanguage();
+	}
+
+	// "<t>key</t>" becomes the text for the current language.
+	resolveTags(text: string): string {
+		if (!text || text.indexOf("<t>") < 0) return text;
+		let self = this;
+		return text.replace(/<t>\s*([^<]+?)\s*<\/t>/g, function (_all, key) {
+			return self.t(String(key).trim());
+		});
+	}
+
+	// Display refresh copies text.content back onto the sprite, so the shown label
+	// has to be written there too. The original "<t>key</t>" stays on the sprite.
+	applyLanguage() {
+		if (!this.scene || !this.scene.spriteList) return;
+		for (let item of this.scene.spriteList) {
+			let spr: any = item;
+			let text = spr && spr.components ? spr.components["text"] : null;
+			let content = text && typeof text.content === "string" ? text.content : null;
+			if (!content) continue;
+			if (!spr.custom) spr.custom = {};
+			if (!spr.custom.i18nText && content.indexOf("<t>") >= 0) spr.custom.i18nText = content;
+			if (!spr.custom.i18nText) continue;
+			let shown = this.resolveTags(spr.custom.i18nText);
+			text.content = shown;
+			let obj = spr.get("display") ? spr.get("display").object : null;
+			if (obj) obj.text = shown;
+		}
+	}
+
+	// Current language first, then the default language, then the key itself.
+	t(key: string): string {
+		if (key === undefined || key === null) return "";
+		let name = String(key);
+		if (!name) return "";
+		let current = this.dictionaries[this.language];
+		if (current && typeof current[name] === "string") return current[name];
+		if (this.language !== this.defaultLanguage) {
+			let fallback = this.dictionaries[this.defaultLanguage];
+			if (fallback && typeof fallback[name] === "string") return fallback[name];
+		}
+		return name;
+	}
+
 	// "{expression}" shows its value, "{{" and "}}" show literal braces.
 	formatText(text: string): string {
+		text = this.resolveTags(text);
 		if (!text || text.indexOf("{") < 0 && text.indexOf("}") < 0) return text;
 		let out = "";
 		let i = 0;
@@ -1986,12 +2156,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		for (let i=1; i<=this.saveSlotsPerPage; i++) {
 			let number = this.savePage * this.saveSlotsPerPage + i;
 			let savedt = localStorage.getItem(this.getDataNamePrefix() + "vnt-save-item" + number + "-datetime");
-			savedt = savedt ? this.formatSaveTime(savedt) : "(Empty)";
+			savedt = savedt ? this.formatSaveTime(savedt) : this.t("ui.save.empty");
 			this.setSaveItemSelected(this.scene.spr("vnt-save-item" + i), false);
-			let text1 = this.scene.spr("vnt-save-item" + i + "-text1");
-			if (text1) text1.get("display").object.text = "No." + number;
-			let text2 = this.scene.spr("vnt-save-item" + i + "-text2");
-			if (text2) text2.get("display").object.text = savedt;
+			this.setSpriteText("vnt-save-item" + i + "-text1", this.t("ui.save.slot").replace("{n}", String(number)));
+			this.setSpriteText("vnt-save-item" + i + "-text2", savedt);
 		}
 		let prevSpr = this.scene.spr("vnt-save-prev1");
 		let nextSpr = this.scene.spr("vnt-save-next1");
@@ -2064,8 +2232,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			this.loadsave = !wantToSave;
 			if (wantToSave) this.screenshot();
 			this.refreshSaveItems();
-			let title = this.scene.spr("vnt-save-title1");
-			if (title) title.get("display").object.text = this.loadsave ? "Load Game" : "Save Game";
+			this.setSpriteText("vnt-save-title1", this.t(this.loadsave ? "ui.load.title" : "ui.save.title"));
 		}
 		this.saveitem = null;
 		if (visible) this.centerPopup(this.savebox);
@@ -2106,10 +2273,24 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	private setSpriteText(name: string, text: string) {
 		if (!this.scene) return;
-		let spr = this.scene.spr(name);
+		let spr: any = this.scene.spr(name);
+		if (spr && spr.custom) spr.custom.i18nText = null;
+		if (spr && spr.components && spr.components["text"] && typeof spr.components["text"].content === "string") {
+			spr.components["text"].content = text;
+		}
 		if (spr && spr.get("display") && spr.get("display").object) {
 			spr.get("display").object.text = text;
 		}
+	}
+
+	private loadSavedLanguage() {
+		if (!this.settingsStorageKey) return;
+		try {
+			let raw = window.localStorage.getItem(this.settingsStorageKey);
+			if (!raw) return;
+			let data = JSON.parse(raw);
+			if (data && typeof data.language === "string") this.setLanguage(data.language);
+		} catch (e) {}
 	}
 
 	private loadSettings() {
@@ -2137,7 +2318,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				voiceVolume: this.getVoiceVolume(),
 				textSpeed: this.getTextSpeed(),
 				autoSpeed: this.getAutoSpeed(),
-				skipUnread: this.isSkipUnreadAllowed()
+				skipUnread: this.isSkipUnreadAllowed(),
+				language: this.language
 			};
 			window.localStorage.setItem(this.settingsStorageKey, JSON.stringify(data));
 		} catch (e) {}
@@ -2150,8 +2332,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.setSpriteText("vnt-settings-voice-val1", Math.round(this.getVoiceVolume() * 100) + "%");
 		this.setSpriteText("vnt-settings-textspeed-val1", String(Math.round(this.getTextSpeed())));
 		this.setSpriteText("vnt-settings-autospeed-val1", this.getAutoSpeed().toFixed(1) + "x");
-		this.setSpriteText("vnt-settings-skipunread-val1", this.isSkipUnreadAllowed() ? "On" : "Off");
-		this.setSpriteText("vnt-settings-fullscreen-val1", this.isFullscreen() ? "On" : "Off");
+		this.setSpriteText("vnt-settings-skipunread-val1", this.t(this.isSkipUnreadAllowed() ? "ui.settings.on" : "ui.settings.off"));
+		this.setSpriteText("vnt-settings-fullscreen-val1", this.t(this.isFullscreen() ? "ui.settings.on" : "ui.settings.off"));
+		this.setSpriteText("vnt-settings-language-val1", this.languageDisplayName());
 	}
 
 	setWeather(kind: string, count: number = null, speed: number = null, wind: number = null) {
@@ -2349,7 +2532,8 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				textSpeed: this.getTextSpeed(),
 				autoSpeed: this.getAutoSpeed(),
 				skipUnread: this.isSkipUnreadAllowed(),
-				fullscreen: this.isFullscreen()
+				fullscreen: this.isFullscreen(),
+				language: this.language
 			};
 			this.refreshSettingsUI();
 			this.centerPopup(this.settingsbox);
@@ -2438,6 +2622,9 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			if (this.settingsBackup.fullscreen !== this.isFullscreen()) {
 				this.setFullscreen(this.settingsBackup.fullscreen);
 			}
+			if (this.settingsBackup.language && this.settingsBackup.language !== this.language) {
+				this.setLanguage(this.settingsBackup.language);
+			}
 			this.settingsBackup = null;
 		}
 		this.showSettingsBox(false);
@@ -2520,7 +2707,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !this.savebox || !this.getSnapshot()) return;
 		// not screenshot(): an open save form keeps the picture it was opened with
 		this.writeSaveRecord(this.quickSaveRecord, this.captureScreen());
-		this.showMessage("Quick save completed.");
+		this.showMessage(this.t("ui.confirm.quicksave"));
 	}
 
 	quickLoad() {
@@ -2567,7 +2754,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			if (record && localStorage.getItem(this.getDataNamePrefix() + record + "-plot")) {
 				let number = record.replace("vnt-save-item", "");
 				// "No" goes back to the form, to pick another slot
-				this.showConfirm(`Overwrite the game saved in No.${number}?`, () => {
+				this.showConfirm(this.t("ui.confirm.overwrite").replace("{n}", String(number)), () => {
 					this.saveToItem();
 					this.showSaveBox(false);
 				});

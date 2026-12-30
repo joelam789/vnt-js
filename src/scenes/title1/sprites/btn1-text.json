@@ -4,7 +4,7 @@
     "template": "vnt-my-text",
     "components": {
         "text": {
-            "content": "Start New Game"
+            "content": "<t>title1.btn1</t>"
         },
         "display": {
             "parent": "btn1",

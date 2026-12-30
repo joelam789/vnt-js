@@ -1,0 +1,133 @@
+{
+    "char": {
+        "c1": "Haru",
+        "c2": "Shota"
+    },
+    "scene1": {
+        "classroom": {
+            "1": "The setting sun slanted into the classroom. The other students had long since left, and only chalk dust still drifted slowly in the light.",
+            "2": "\"Phew... I finally finished copying today's notes. I didn't even notice it had gotten this late.\"",
+            "3": "\"Shota! Thank goodness, you're still here!\"",
+            "4": "\"Haru? Didn't you have club today? What are you still doing here?\"",
+            "5": "\"Club just ended. Oh, look at this—\"",
+            "6": "Haru hurried to the desk and held up two train tickets, her eyes as bright as the sea outside the window.",
+            "7": "\"Tickets for the seaside line! I heard the cherry blossoms at the seaside station are in full bloom today, and the evening sunset is especially beautiful.\"",
+            "8": "\"Huh, go at this hour? But...\"",
+            "9": "\"Please? Going alone would feel a little lonely. And... there's something I want to tell you there.\"",
+            "10": "Looking at her faintly flushed cheeks, Shota quietly closed the textbook on his desk.",
+            "11": "\"I really can't say no to you. Come on. If we don't hurry, the sun will set.\"",
+            "12": "\"Yay! Then let's go right now!\""
+        }
+    },
+    "scene2": {
+        "station": {
+            "1": "The two of them reached the little station right by the shore. The sea breeze carried a hint of salt, and cherry blossoms by the platform were falling petal by petal.",
+            "2": "\"Wow, look! The sea is sparkling under the sunset. It's so beautiful.\"",
+            "3": "\"Yeah, it really is pretty. I pass through here all the time and never really looked. I had no idea it was this nice.\"",
+            "4": "On the coastal railway in the distance, a train was slowly approaching.",
+            "5": "\"Ah! Shota, look, the train is coming!\"",
+            "6": "\"Don't stand so close to the railing. The sea wind is strong. You might get blown away.\"",
+            "7": "\"I won't. And we don't need to take this train. If we follow the path beside the platform uphill, there's a lookout where you can see the whole bay.\"",
+            "8": "\"Okay, I'll follow you. Let's go sit there for a while.\""
+        }
+    },
+    "scene3": {
+        "overlook": {
+            "1": "Under the cherry tree at the lookout, the two sat side by side on a bench. The sun was slowly sinking toward the sea, and the sky was dyed a warm gold.",
+            "2": "A breeze passed. For a little while, silence settled between them.",
+            "3": "\"Back in the classroom, you said there was something you wanted to tell me here... What is it?\"",
+            "4": "\"Um... actually...\"",
+            "5": "She took a deep breath and held out the pink envelope with both hands.",
+            "6": "\"Um... please take this letter.\"",
+            "7": "\"This is... for me?\"",
+            "8": "\"Yes. For a long time now, I've loved watching you read so seriously in the classroom. And I love the time after school when we talk together most of all.\"",
+            "9": "\"Saying it out loud is a little embarrassing, but I wrote all my feelings in there. Shota, I like you.\"",
+            "10": "Shota froze for a moment. Haru stood before him, face bright red, yet still looking straight at him. He reached out and solemnly accepted the letter, still warm.",
+            "11": "\"Thank you, Haru. Actually... I've been waiting for you to say that.\"",
+            "12": "\"Huh... really?\"",
+            "13": "\"Yes. Because I like you too. I was just too timid, and I never knew how to say it. I'll read this letter properly when I get home.\"",
+            "14": "Haru's tense expression suddenly eased, and she smiled brighter than the sunset.",
+            "15": "\"Then it's a promise. You can't peek at half of it and then say you forgot, okay?\"",
+            "16": "\"I won't. I'll read every word carefully.\""
+        }
+    },
+    "scene4": {
+        "walk-home": {
+            "1": "After the sun sank below the horizon, the sky turned a deep blue-violet. Streetlights came on one by one, and the two walked side by side up the slope toward home.",
+            "2": "Haru lightly brushed the back of Shota's hand. Understanding, he took her hand. Far along the coastline, a train with warm yellow lights passed quietly by.",
+            "3": "\"Hehe, Shota, your hand is so warm.\"",
+            "4": "\"Yours is a little cold. The evening sea breeze has turned cool.\"",
+            "5": "\"It's okay. Holding hands like this, I won't be cold. Hey, after school tomorrow, shall we walk home together too?\"",
+            "6": "\"Sure. Not just tomorrow. Let's keep walking home together from now on.\"",
+            "7": "\"Okay. It's a promise.\""
+        }
+    },
+    "scene5": {
+        "ending": {
+            "1": "Cherry blossom petals drifted gently in the evening breeze. Their spring was only just beginning.",
+            "2": "\"THE END\"",
+            "3": "... ...",
+            "4": "Credits",
+            "5": "Art: Gemini",
+            "6": "Music: Gemini",
+            "7": "Script: Gemini",
+            "8": "Programming: Cursor",
+            "9": "Date: December 2026"
+        }
+    },
+    "title1": {
+        "btn4": "Continue",
+        "btn1": "Start New Game",
+        "btn2": "Load Games",
+        "btn5": "Gallery",
+        "btn3": "Settings"
+    },
+    "ui": {
+        "dialog": {
+            "save": "Save",
+            "load": "Load",
+            "history": "History",
+            "skip": "Skip",
+            "auto": "Auto",
+            "hide": "Hide",
+            "back": "Back",
+            "qsave": "QSave",
+            "qload": "QLoad"
+        },
+        "settings": {
+            "title": "Settings",
+            "bgm": "BGM Volume",
+            "sound": "Sound Volume",
+            "voice": "Voice Volume",
+            "textspeed": "Text Speed",
+            "autospeed": "Auto Speed",
+            "skipunread": "Skip Unread",
+            "fullscreen": "Fullscreen",
+            "language": "Language",
+            "return": "Title",
+            "on": "On",
+            "off": "Off"
+        },
+        "common": {
+            "ok": "OK",
+            "cancel": "Cancel"
+        },
+        "save": {
+            "title": "Save Game",
+            "empty": "(Empty)",
+            "slot": "No.{n}"
+        },
+        "load": {
+            "title": "Load Game"
+        },
+        "gallery": {
+            "title": "CG Gallery"
+        },
+        "confirm": {
+            "yes": "Yes",
+            "no": "No",
+            "quicksave": "Quick save completed.",
+            "overwrite": "Overwrite the game saved in No.{n}?"
+        }
+    }
+}

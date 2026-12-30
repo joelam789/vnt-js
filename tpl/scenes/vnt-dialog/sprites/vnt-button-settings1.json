@@ -7,7 +7,7 @@
     {
         "text":
         {
-            "content": "Settings",
+            "content": "<t>ui.settings.title</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

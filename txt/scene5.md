@@ -9,18 +9,18 @@ bgm4 = The_Long_Way_Back.mp3
 # show-bg bg5
 # play-bgm bgm4 fade 1200
 
-櫻花花瓣在晚風裡輕輕落下。屬於他們的春天，才正要開始。
+<t>scene5.ending.1</t>
 
-「THE END」
+<t>scene5.ending.2</t>
 
-... ...
+<t>scene5.ending.3</t>
 
-Credits
-美術：Gemini
-音樂：Gemini
-劇本：Gemini
-程式：Cursor
-時間：2026年12月
+<t>scene5.ending.4</t>
+<t>scene5.ending.5</t>
+<t>scene5.ending.6</t>
+<t>scene5.ending.7</t>
+<t>scene5.ending.8</t>
+<t>scene5.ending.9</t>
 
 # stop-bgm fade 1600
 # wait 800

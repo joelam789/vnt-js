@@ -4,7 +4,7 @@
     "template": "vnt-btn-text",
     "components": {
         "text": {
-            "content": "Auto Speed",
+            "content": "<t>ui.settings.autospeed</t>",
             "style": {
                 "fontSize": 18
             }

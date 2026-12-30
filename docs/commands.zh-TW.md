@@ -19,6 +19,7 @@
 9. [介面](#9-介面)
 10. [緩動名稱](#10-緩動名稱)
 11. [建置與檢查](#11-建置與檢查)
+12. [多語言](#12-多語言)
 
 ---
 
@@ -82,6 +83,7 @@ c1
 - 每 4 行顯示為一頁，點擊後顯示下一頁。一行太長、超出對話框寬度時會自動換行；換行後若超過這一頁放得下的行數，多出來的行會接到下一頁。
 - **同一段落裡的指令會先於台詞執行**，即使寫在台詞下面。上例的語音會和台詞同時出現。
 - 行首的 `#` 會被當成指令。要顯示 `#`，請寫 `\#`。
+- 用 `<t>鍵</t>` 顯示語言包裡的文字。台詞的鍵建議用 `場景.plot.序號`。
 
 ### 顯示變數
 
@@ -135,11 +137,11 @@ miki2 = Miki_Smile.png 0.5 0.5 c1
 
 ```markdown
 ## character
-c1 = Cindy Lam
+c1 = <t>char.c1</t>
 ? = ???
 ```
 
-格式：`<代號> = <顯示名稱>`。
+格式：`<代號> = <顯示名稱>`。顯示名稱可以寫成 `<t>char.c1</t>`。
 
 ### style
 
@@ -212,7 +214,7 @@ cleared = false
 ## button btn1
 tpl = vnt-my-box vnt-my-text
 rect = 865 270 180 60
-text = Start New Game
+text = <t>title1.btn1</t>
 click = start-new-game
 ```
 
@@ -220,7 +222,7 @@ click = start-new-game
 |---|---|
 | `tpl` | 必填。按鈕底框和文字使用的模板 |
 | `rect` | `x y 寬 高`，`x y` 是左上角。預設 `0 0 120 60` |
-| `text` | 按鈕文字 |
+| `text` | 按鈕文字，也可以寫成 `<t>場景.按鈕名</t>` |
 | `click` | 點擊後啟動的 plot |
 
 ### image-button
@@ -305,9 +307,9 @@ packs = pack1.pack pack2.pack pack3.pack
 
 ```markdown
 ## choice-and-branch a1 a2 a3(times > 1)
-歷史故事
-科幻小說
-恐怖故事
+<t>scene3.overlook.17</t>
+<t>scene3.overlook.18</t>
+<t>scene3.overlook.19</t>
 ```
 
 - plot 名稱後的 `(條件)` 表示條件成立時才顯示該選項。
@@ -642,3 +644,48 @@ txt/scene1.md:148: undefined plot "nowhere" in # jump
 ```
 
 會檢查跳轉和場景目標、各種別名、變數、運算式、打錯的指令和缺少的參數。不檢查素材檔案是否存在，也不檢查 JavaScript 區塊裡引用的名稱。
+
+---
+
+## 12. 多語言
+
+語言包放在 `txt/i18n/<語言>.json`，內容依鍵裡的點號巢狀存放。預設語言寫在 `txt/config.json` 的 `game.components.vnt.language`，可選語言寫在 `languages`。沒寫 `language` 時，預設是 `en`。進入遊戲時會先用這個預設語言；若設定裡已存過語言，則改用存檔的語言。目前不會依瀏覽器語言自動選擇。
+
+```json
+"language": "en",
+"languages": ["zh-TW", "en"]
+```
+
+```json
+{
+    "char": { "c1": "小晴", "c2": "翔太" },
+    "scene1": {
+        "classroom": {
+            "1": "夕陽斜斜地照進教室。"
+        }
+    }
+}
+```
+
+劇本裡仍用 `<t>鍵</t>` 引用語言包，鍵維持 `char.c1`、`scene1.classroom.1` 這種寫法。執行時會換成目前語言的文字。目前語言沒有這個鍵時，改用預設語言；兩邊都沒有時，顯示鍵本身。
+
+```markdown
+## character
+c1 = <t>char.c1</t>
+
+### plot classroom
+
+<t>scene1.classroom.1</t>
+
+c2
+<t>scene1.classroom.2</t>
+```
+
+- 台詞、選項：`場景.plot.序號`，同一個 plot 裡從 1 開始。
+- 角色名：`char.c1`。
+- 劇本按鈕：`場景.按鈕名`，例如 `title1.btn1`。
+- 介面：`ui.settings.title` 這類鍵。模板畫面的按鈕、設定、存檔、鑑賞與確認文字也使用這些鍵。
+
+預設語言的文字寫在對應的語言包裡，例如 `txt/i18n/en.json`。
+
+設定頁可以切換語言。左右箭頭依 `languages` 輪替，畫面上顯示該語言自己的名稱，例如 `en` 顯示 `English`，`zh-TW` 顯示 `繁體中文`。確定後會記住這次選擇；取消會回到開啟設定前的語言。

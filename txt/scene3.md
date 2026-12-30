@@ -1,6 +1,6 @@
 ## character
-c1 = 小晴
-c2 = 翔太
+c1 = <t>char.c1</t>
+c2 = <t>char.c2</t>
 
 ## background
 bg3 = bg3.jpeg
@@ -22,55 +22,55 @@ bgm3 = The_Quiet_Breath.mp3
 # show-img boy1 340 640 fade 400
 # show-img girl2 940 640 fade 400
 
-展望台的櫻花樹下，兩人並肩坐在長椅上。太陽正慢慢沉向海面，天空被染成溫暖的金色。
+<t>scene3.overlook.1</t>
 
-一陣風吹過。兩人之間安靜了一小會兒。
+<t>scene3.overlook.2</t>
 
 c2
-「剛才在教室裡，你說有話想在這裡跟我說……是什麼事？」
+<t>scene3.overlook.3</t>
 
 c1
-「唔……其實……」
+<t>scene3.overlook.4</t>
 
-她深吸了一口氣，把那封粉紅色的信雙手遞了出來。
+<t>scene3.overlook.5</t>
 
 # hide-img all fade 300
 # show-bg cg3 fade 700
 
 c1
-「那個……這封信，請你收下。」
+<t>scene3.overlook.6</t>
 
 c2
-「這是……給我的？」
+<t>scene3.overlook.7</t>
 
 c1
-「嗯。從很久以前開始，我就一直喜歡看你在教室裡認真看書的樣子。也最喜歡放學後，和你一起聊天的時間。」
+<t>scene3.overlook.8</t>
 
 c1
-「直接說出來有點不好意思，可是心意我都寫在裡面了。翔太，我喜歡你。」
+<t>scene3.overlook.9</t>
 
-翔太愣了一下。眼前的小晴滿臉通紅，卻還是直直地看著他。他伸出手，鄭重地接過那封還帶著溫度的信。
+<t>scene3.overlook.10</t>
 
 c2
-「謝謝你，小晴。其實……我一直都在等你說這句話。」
+<t>scene3.overlook.11</t>
 
 c1
-「咦……真的嗎？」
+<t>scene3.overlook.12</t>
 
 c2
-「嗯。因為我也很喜歡你。只是我太膽小了，一直不知道該怎麼開口。這封信，我回家一定會好好讀完。」
+<t>scene3.overlook.13</t>
 
 # show-bg bg3 fade 500
 # show-img boy2 340 640 fade 400
 # show-img girl1 940 640 fade 400
 
-小晴原本緊繃的表情一下子鬆開，笑得比夕陽還亮。
+<t>scene3.overlook.14</t>
 
 c1
-「那就說定了。你可不能偷看一半就說忘記喔。」
+<t>scene3.overlook.15</t>
 
 c2
-「不會的。一字一句，我都會好好看完。」
+<t>scene3.overlook.16</t>
 
 # hide-img all fade 300
 # call scene4 fade

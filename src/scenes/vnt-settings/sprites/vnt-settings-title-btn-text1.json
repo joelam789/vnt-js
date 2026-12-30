@@ -4,7 +4,7 @@
     "template": "vnt-btn-text",
     "components": {
         "text": {
-            "content": "Title"
+            "content": "<t>ui.settings.return</t>"
         },
         "display": {
             "parent": "vnt-settings-title-btn1",

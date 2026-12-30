@@ -16,7 +16,7 @@
         },
         "vnt": {
             "speaker": "c1",
-            "speakerName": "小晴"
+            "speakerName": "<t>char.c1</t>"
         }
     }
 }

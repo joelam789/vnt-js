@@ -7,7 +7,7 @@
     {
         "text":
         {
-            "content": "Back",
+            "content": "<t>ui.dialog.back</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

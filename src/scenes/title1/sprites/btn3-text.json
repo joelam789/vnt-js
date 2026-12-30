@@ -4,7 +4,7 @@
     "template": "vnt-my-text",
     "components": {
         "text": {
-            "content": "Settings"
+            "content": "<t>title1.btn3</t>"
         },
         "display": {
             "parent": "btn3",

@@ -4,7 +4,7 @@
     "template": "vnt-my-text",
     "components": {
         "text": {
-            "content": "Hide",
+            "content": "<t>ui.dialog.hide</t>",
             "style": {
                 "fontSize": 22,
                 "fill": "#6B4423"

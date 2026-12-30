@@ -4,7 +4,7 @@
     "template": "vnt-btn-text",
     "components": {
         "text": {
-            "content": "Settings",
+            "content": "<t>ui.settings.title</t>",
             "style": {
                 "fontSize": 30
             }
@@ -13,7 +13,7 @@
             "parent": "vnt-settings-box1",
             "layer": "ui2",
             "x": 35,
-            "y": 428,
+            "y": 480,
             "anchor": {
                 "x": 0,
                 "y": 0

@@ -1,0 +1,23 @@
+{
+    "active": true,
+    "script": false,
+    "template": "vnt-btn-text",
+    "components": {
+        "text": {
+            "content": "<t>ui.settings.language</t>",
+            "style": {
+                "fontSize": 18
+            }
+        },
+        "display": {
+            "parent": "vnt-settings-box1",
+            "layer": "ui2",
+            "x": 55,
+            "y": 419,
+            "anchor": {
+                "x": 0,
+                "y": 0.5
+            }
+        }
+    }
+}

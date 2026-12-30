@@ -7,7 +7,7 @@
     {
         "text":
         {
-            "content": "Load",
+            "content": "<t>ui.dialog.load</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

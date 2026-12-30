@@ -7,7 +7,7 @@
     {
         "text":
         {
-            "content": "QSave",
+            "content": "<t>ui.dialog.qsave</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

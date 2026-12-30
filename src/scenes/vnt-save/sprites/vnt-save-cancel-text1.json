@@ -7,7 +7,7 @@
     {
 		"text":
         {
-            "content": "Cancel"
+            "content": "<t>ui.common.cancel</t>"
         },
 		
         "display":

@@ -7,7 +7,7 @@
     {
         "text":
         {
-            "content": "QLoad",
+            "content": "<t>ui.dialog.qload</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

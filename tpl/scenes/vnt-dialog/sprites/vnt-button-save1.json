@@ -7,7 +7,7 @@
     {
         "text":
         {
-            "content": "Save",
+            "content": "<t>ui.dialog.save</t>",
 			"style":
             {
                 "fontFamily": "Verdana",

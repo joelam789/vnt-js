@@ -7,7 +7,7 @@
     {
 		"text":
         {
-            "content": "OK"
+            "content": "<t>ui.common.ok</t>"
         },
 		
         "display":

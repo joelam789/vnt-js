@@ -1,6 +1,6 @@
 ## character
-c1 = 小晴
-c2 = 翔太
+c1 = <t>char.c1</t>
+c2 = <t>char.c2</t>
 
 ## background
 bg4 = bg4.jpeg
@@ -15,23 +15,23 @@ bgm4 = The_Long_Way_Back.mp3
 # play-bgm bgm4 fade 1400
 # show-bg cg4 fade 800
 
-太陽沉進海平線以後，天空轉成深深的藍紫色。路燈一盞一盞亮起來，兩人並肩走在回家的坡道上。
+<t>scene4.walk-home.1</t>
 
-小晴輕輕碰了碰翔太的手背。他會意地回握住她的手。遠方的海岸線上，亮著暖黃燈光的電車正靜靜駛過。
+<t>scene4.walk-home.2</t>
 
 c1
-「嘿嘿，翔太的手好暖和。」
+<t>scene4.walk-home.3</t>
 
 c2
-「你的手才有點冰呢。傍晚的海風，已經變涼了。」
+<t>scene4.walk-home.4</t>
 
 c1
-「沒關係，這樣牽著就不冷了。對了，明天放學以後，我們也一起回家好不好？」
+<t>scene4.walk-home.5</t>
 
 c2
-「好啊。不只明天，以後也一起走吧。」
+<t>scene4.walk-home.6</t>
 
 c1
-「嗯。一言為定喔。」
+<t>scene4.walk-home.7</t>
 
 # call scene5 fade

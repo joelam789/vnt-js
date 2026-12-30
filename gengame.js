@@ -304,7 +304,27 @@ exports.generate = function () {
     // output game setting
     fs.writeFileSync(gameSettingFile, JSON.stringify(context.game, null, 4), 'utf8');
 
+    copyLanguagePacks();
+
     reportUndefinedNames(checkedFiles, parsers, config, scriptNames);
+}
+
+// Language packs live in ./txt/i18n/<lang>.json and are copied to ./src/i18n/.
+function copyLanguagePacks() {
+    let from = "./txt/i18n";
+    let to = "./src/i18n";
+    if (!fs.existsSync(to)) fs.mkdirSync(to);
+    let keep = {};
+    if (fs.existsSync(from)) {
+        for (let name of fs.readdirSync(from)) {
+            if (!name.match(/^[A-Za-z][A-Za-z0-9_-]*\.json$/)) continue;
+            fs.copyFileSync(from + "/" + name, to + "/" + name);
+            keep[name] = true;
+        }
+    }
+    for (let name of fs.readdirSync(to)) {
+        if (name.endsWith(".json") && !keep[name]) fs.unlinkSync(to + "/" + name);
+    }
 }
 
 // Runs after everything is written, so ./src/ stays complete even when this fails.
