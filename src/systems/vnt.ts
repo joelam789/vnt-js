@@ -2130,6 +2130,25 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (button) this.applyButtonRequirement(button);
 	}
 
+	hideButtons(names: Array<string>) {
+		if (!this.scene) return;
+		for (let name of names) {
+			this.deactivateButton(name);
+			// Drop it from the shown list, or loading and rolling back would show it again.
+			if (this.vnt && this.vnt.buttons) {
+				let idx = this.vnt.buttons.indexOf(name);
+				if (idx >= 0) this.vnt.buttons.splice(idx, 1);
+			}
+		}
+	}
+
+	private deactivateButton(name: string) {
+		let button = this.scene.spr(name);
+		let text = this.scene.spr(name + "-text");
+		if (button) button.active = false;
+		if (text) text.active = false;
+	}
+
 	// "requires = auto-save" on a button grays it out while there is nothing to load.
 	// The click needs no guard: loading a missing record does nothing.
 	private applyButtonRequirement(button: any) {

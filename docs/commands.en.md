@@ -208,7 +208,7 @@ cleared = false
 
 ### button
 
-A button with a text label. Hidden until [`show-btn`](#show-btn).
+A button with a text label. Hidden until [`show-btn`](#show-btn). [`hide-btn`](#hide-btn) hides it again.
 
 ```markdown
 ## button btn1
@@ -466,6 +466,14 @@ The animation loops. Without `x y` the spine stays where it is. Effects work as 
 # show-btn <button> [button ...]
 ```
 
+### hide-btn
+
+Hides buttons that [`show-btn`](#show-btn) has shown. Each button must already be declared in this scene.
+
+```
+# hide-btn <button> [button ...]
+```
+
 ---
 
 ## 6. Transforms
@@ -646,7 +654,7 @@ Script generation checks the names you use and reports errors with file and line
 txt/scene1.md:148: undefined plot "nowhere" in # jump
 ```
 
-It checks jump and scene targets, aliases, variables, expressions, mistyped commands and missing arguments. It also checks every language pack listed in `languages`: keys used by the scripts, and interface keys from the default pack. It does not check that asset files exist, or names used inside JavaScript blocks.
+It checks jump and scene targets, aliases, variables, expressions, mistyped commands and missing arguments. It also checks every language pack listed in `languages`: keys used by the scripts, and interface keys from the default pack. Declared images, music, sounds, voices and movies, and the png, json and atlas files of a spine, are checked under `res/`. A missing file is reported with its path and the line that names it. Names used inside JavaScript blocks are not checked.
 
 ---
 

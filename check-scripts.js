@@ -3,6 +3,7 @@ const fs = require("fs");
 
 // Finds names that the scripts in ./txt/ use but never define (jump targets, choice
 // branches, aliases, call targets, variables ...), and reports them with file and line.
+// Also reports declared image, music, sound, voice and movie files that are not in ./res/.
 //
 // It gets the same numbered lines the generator works on, and tokenizes each command the
 // way its parser in ./psr/ does, so that what passes here is what the generator finds.
@@ -315,6 +316,63 @@ function readLanguagePacks() {
     return { language: conf.language, languages: conf.languages, packs: packs };
 }
 
+function isRemoteAsset(name) {
+    return /^https?:\/\//i.test(name);
+}
+
+// Match the path the engine loads, including the default extension it adds.
+function assetPath(kind, file) {
+    let name = String(file || "").trim().replace(/\\/g, "/");
+    if (!name || isRemoteAsset(name)) return "";
+    if (kind === "image") {
+        if (name.indexOf(".") < 0) name += ".png";
+        return "img/" + name;
+    }
+    if (kind === "music") {
+        if (name.indexOf(".") < 0) name += ".mp3";
+        return "audio/musics/" + name;
+    }
+    if (kind === "sound" || kind === "voice") {
+        if (name.indexOf(".") < 0) name += ".mp3";
+        return "audio/sounds/" + name;
+    }
+    if (kind === "movie") {
+        if (name.indexOf("/") >= 0) return name;
+        if (name.indexOf(".") < 0) name += ".mp4";
+        return "movie/" + name;
+    }
+    return name;
+}
+
+// Case-sensitive, so a name that only works on Windows is still reported.
+function resFileExists(rel) {
+    let parts = String(rel || "").replace(/\\/g, "/").split("/").filter(function (part) {
+        return part && part !== ".";
+    });
+    if (parts.length <= 0 || parts.indexOf("..") >= 0) return false;
+    let dir = "./res";
+    for (let i = 0; i < parts.length; i++) {
+        let names;
+        try {
+            names = fs.readdirSync(dir);
+        } catch (e) {
+            return false;
+        }
+        if (names.indexOf(parts[i]) < 0) return false;
+        dir += "/" + parts[i];
+    }
+    try {
+        return fs.statSync(dir).isFile();
+    } catch (e) {
+        return false;
+    }
+}
+
+function firstAssetName(value) {
+    let parts = String(value || "").split(/\s+/).filter(function (item) { return item.length > 0; });
+    return parts.length > 0 ? parts[0] : "";
+}
+
 exports.check = function (files, options) {
     let errors = [];
     let seenErrors = new Set();
@@ -499,7 +557,7 @@ exports.check = function (files, options) {
             } else if (command === "hide-spine") {
                 let name = target(args[0], "spine name");
                 if (name && name !== "all") need(no, ["spine"], name, context);
-            } else if (command === "show-btn") {
+            } else if (command === "show-btn" || command === "hide-btn") {
                 target(args[0], "button name");
                 for (let name of args) need(no, ["button", "image-button"], name, context);
             } else if (command === "transform") {
@@ -568,6 +626,12 @@ exports.check = function (files, options) {
             } else need(no, TRANSFORMABLE, name, context + " " + op);
         }
 
+        function checkAsset(no, kind, file) {
+            let rel = assetPath(kind, file);
+            if (!rel || resFileExists(rel)) return;
+            report(no, "missing " + kind + " file \"" + rel + "\"");
+        }
+
         function checkHeader(lines) {
             let first = lines[0];
             let parts = first.text.split(' ');
@@ -584,11 +648,25 @@ exports.check = function (files, options) {
             if (ALIAS_SECTIONS.indexOf(section) >= 0) {
                 for (let entry of entries) seen[section].add(entry.key);
                 if (section === "character") for (let entry of entries) checkText(entry.no, entry.value);
+                if (section === "background" || section === "image") {
+                    for (let entry of entries) checkAsset(entry.no, "image", firstAssetName(entry.value));
+                } else if (section === "music" || section === "sound" || section === "voice" || section === "movie") {
+                    for (let entry of entries) checkAsset(entry.no, section, entry.value);
+                }
             } else if (section === "button" || section === "image-button") {
                 let click = values.get("click");
                 if (click) need(click.no, ["plot"], click.value, "click of " + section);
                 let label = values.get("text");
                 if (label) checkText(label.no, label.value);
+                if (section === "image-button") {
+                    let img = values.get("img");
+                    if (img) checkAsset(img.no, "image", img.value);
+                }
+            } else if (section === "spine") {
+                for (let key of ["png", "json", "atlas"]) {
+                    let entry = values.get(key);
+                    if (entry) checkAsset(entry.no, "spine", entry.value);
+                }
             } else if (section === "open-preload") {
                 let scenes = values.get("scenes");
                 if (scenes) for (let name of split(scenes.value)) needScene(scenes.no, name, "## open-preload");

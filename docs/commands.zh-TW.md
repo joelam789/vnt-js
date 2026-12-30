@@ -208,7 +208,7 @@ cleared = false
 
 ### button
 
-有文字的按鈕。預設隱藏，用 [`show-btn`](#show-btn) 顯示。
+有文字的按鈕。預設隱藏，用 [`show-btn`](#show-btn) 顯示，用 [`hide-btn`](#hide-btn) 隱藏。
 
 ```markdown
 ## button btn1
@@ -466,6 +466,14 @@ packs = pack1.pack pack2.pack pack3.pack
 # show-btn <按鈕> [按鈕 ...]
 ```
 
+### hide-btn
+
+隱藏已經用 [`show-btn`](#show-btn) 顯示的按鈕。按鈕要先在這個場景宣告。
+
+```
+# hide-btn <按鈕> [按鈕 ...]
+```
+
 ---
 
 ## 6. 圖片變換
@@ -646,7 +654,7 @@ packs = pack1.pack pack2.pack pack3.pack
 txt/scene1.md:148: undefined plot "nowhere" in # jump
 ```
 
-會檢查跳轉和場景目標、各種別名、變數、運算式、打錯的指令和缺少的參數。也會檢查 `languages` 裡每一份語言包：劇本用到的鍵、以及預設語言包裡的介面鍵，缺了就列出。不檢查素材檔案是否存在，也不檢查 JavaScript 區塊裡引用的名稱。
+會檢查跳轉和場景目標、各種別名、變數、運算式、打錯的指令和缺少的參數。也會檢查 `languages` 裡每一份語言包：劇本用到的鍵、以及預設語言包裡的介面鍵，缺了就列出。劇本宣告的圖、音樂、音效、語音、影片，以及 spine 的 png、json、atlas，若不在 `res/` 對應的位置，也會列出檔名和行號。不檢查 JavaScript 區塊裡引用的名稱。
 
 ---
 
