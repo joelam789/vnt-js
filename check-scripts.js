@@ -269,30 +269,58 @@ function flattenLanguagePack(obj, prefix, pack) {
     return pack;
 }
 
-function readDefaultLanguagePack() {
+function readLanguageName(value) {
+    if (typeof value !== "string") return "";
+    let name = value.trim();
+    return /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) ? name : "";
+}
+
+function readLanguageConfig() {
     let language = "en";
+    let languages = [];
     try {
         let config = JSON.parse(fs.readFileSync("./txt/config.json", "utf8"));
-        let configured = config && config.game && config.game.components && config.game.components.vnt
-            ? config.game.components.vnt.language : "";
-        if (typeof configured === "string" && /^[A-Za-z][A-Za-z0-9_-]*$/.test(configured.trim()))
-            language = configured.trim();
+        let vnt = config && config.game && config.game.components ? config.game.components.vnt : null;
+        let configured = readLanguageName(vnt && vnt.language);
+        if (configured) language = configured;
+        let listed = vnt && Array.isArray(vnt.languages) ? vnt.languages : [];
+        for (let i = 0; i < listed.length; i++) {
+            let name = readLanguageName(listed[i]);
+            if (name && languages.indexOf(name) < 0) languages.push(name);
+        }
     } catch (e) { /* keep the built-in default */ }
+    if (languages.indexOf(language) < 0) languages.unshift(language);
+    return { language: language, languages: languages };
+}
+
+function readLanguagePack(language) {
     let file = "./txt/i18n/" + language + ".json";
-    if (!fs.existsSync(file)) return { language: language, pack: null };
+    if (!fs.existsSync(file)) return { pack: null, problem: "missing" };
     try {
         let pack = JSON.parse(fs.readFileSync(file, "utf8"));
         if (!pack || typeof pack !== "object" || Array.isArray(pack)) pack = {};
-        return { language: language, pack: flattenLanguagePack(pack, "", {}) };
+        return { pack: flattenLanguagePack(pack, "", {}), problem: "" };
     } catch (e) {
-        return { language: language, pack: null };
+        return { pack: null, problem: "unreadable" };
     }
+}
+
+function readLanguagePacks() {
+    let conf = readLanguageConfig();
+    let packs = {};
+    for (let i = 0; i < conf.languages.length; i++) {
+        let language = conf.languages[i];
+        packs[language] = readLanguagePack(language);
+    }
+    return { language: conf.language, languages: conf.languages, packs: packs };
 }
 
 exports.check = function (files, options) {
     let errors = [];
     let seenErrors = new Set();
-    let languagePack = readDefaultLanguagePack();
+    let languagePacks = readLanguagePacks();
+    let defaultPack = languagePacks.packs[languagePacks.language];
+    let reportedMissing = {};
 
     let definitions = files.map((file) => readDefinitions(file, options));
     let globals = new Set(options.variables || []);
@@ -385,13 +413,22 @@ exports.check = function (files, options) {
             while ((m = re.exec(text))) {
                 used = true;
                 let key = m[1].trim();
-                if (!languagePack.pack) {
-                    report(no, "language pack txt/i18n/" + languagePack.language + ".json is missing");
-                    continue;
+                for (let i = 0; i < languagePacks.languages.length; i++) {
+                    let language = languagePacks.languages[i];
+                    let loaded = languagePacks.packs[language];
+                    if (!loaded || !loaded.pack) {
+                        if (language === languagePacks.language)
+                            report(no, "language pack txt/i18n/" + language + ".json is " + (loaded && loaded.problem === "unreadable" ? "unreadable" : "missing"));
+                        continue;
+                    }
+                    if (typeof loaded.pack[key] !== "string") {
+                        report(no, "missing language key \"" + key + "\" in txt/i18n/" + language + ".json");
+                        if (!reportedMissing[language]) reportedMissing[language] = {};
+                        reportedMissing[language][key] = true;
+                    }
                 }
-                if (typeof languagePack.pack[key] !== "string")
-                    report(no, "missing language key \"" + key + "\" in txt/i18n/" + languagePack.language + ".json");
-                else resolved = resolved.split(m[0]).join(languagePack.pack[key]);
+                if (defaultPack && defaultPack.pack && typeof defaultPack.pack[key] === "string")
+                    resolved = resolved.split(m[0]).join(defaultPack.pack[key]);
             }
             if (used) text = resolved;
             for (let expr of readTextExprs(text)) {
@@ -607,6 +644,34 @@ exports.check = function (files, options) {
         if (!m) return false;
         return definitions.some((defs) => Array.from(defs.names.character.keys()).some(
             (key) => key.startsWith(m[1]) && /^\d+$/.test(key.substring(m[1].length))));
+    }
+
+    function reportPack(language, message) {
+        let file = "txt/i18n/" + language + ".json";
+        let key = file + ":1:" + message;
+        if (seenErrors.has(key)) return;
+        seenErrors.add(key);
+        errors.push({ file: file, line: 1, message: message });
+    }
+
+    // Interface keys live in the language packs, not in the Markdown scripts.
+    for (let i = 0; i < languagePacks.languages.length; i++) {
+        let language = languagePacks.languages[i];
+        let loaded = languagePacks.packs[language];
+        if (!loaded || !loaded.pack) {
+            reportPack(language, loaded && loaded.problem === "unreadable"
+                ? "language pack could not be read"
+                : "language pack is missing");
+            continue;
+        }
+        if (language === languagePacks.language || !defaultPack || !defaultPack.pack) continue;
+        let keys = Object.keys(defaultPack.pack);
+        for (let k = 0; k < keys.length; k++) {
+            let key = keys[k];
+            if (typeof loaded.pack[key] === "string") continue;
+            if (reportedMissing[language] && reportedMissing[language][key]) continue;
+            reportPack(language, "missing language key \"" + key + "\"");
+        }
     }
 
     return errors.sort((a, b) => a.file === b.file ? a.line - b.line : a.file.localeCompare(b.file));

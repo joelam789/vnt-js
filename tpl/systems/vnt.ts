@@ -135,11 +135,27 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		this.bindMovieUnlockGesture();
 		this.bindRollbackInput(game);
 		this.fitCanvas(game);
-		return this.loadLanguagePacks(game).then(() => {
+		console.log("vnt system is loaded successfully");
+		return Promise.resolve(true);
+	}
+
+	// Language packs sit in a later pack, so the preload page calls this after
+	// those packs are loaded. Startup itself only reads the language names.
+	loadLanguage(plotSprite: OGE2D.Sprite): boolean {
+		let game = this.scene && this.scene.game ? this.scene.game : null;
+		if (!game && plotSprite && plotSprite.game) game = plotSprite.game;
+		let finish = () => {
+			if (plotSprite && plotSprite.plot) plotSprite.plot.signal("vnt-language");
+		};
+		this.loadLanguagePacks(game).then(() => {
 			this.loadSavedLanguage();
-			console.log("vnt system is loaded successfully");
-			return true;
+			this.applyLanguage();
+			finish();
+		}, () => {
+			console.warn("language packs failed to load");
+			finish();
 		});
+		return plotSprite ? true : false;
 	}
 
 	activate(scene: OGE2D.Scene) {
@@ -276,22 +292,29 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 	}
 
 	// Append one dialog beat (speaker + lines) to the current plot history.
+	// Keep <t> keys so a later language change can redraw the log. Variables are
+	// frozen now, because their values can change before the player opens history.
 	appendDialogHistory(speaker: string, words: Array<string>) {
 		let history = this.ensureHistory();
 		if (!history) return;
 		let lines = words && words.length > 0 ? words : [""];
-		let body = lines.join("\n");
-		let entry = speaker && speaker.length > 0
-			? (speaker + "\n" + body + "\n\n")
+		let body = lines.map((line) => this.freezeHistoryText(line)).join("\n");
+		let name = speaker ? this.freezeHistoryText(speaker) : "";
+		let entry = name.length > 0
+			? (name + "\n" + body + "\n\n")
 			: (body + "\n\n");
 		history.plot += entry;
+	}
+
+	private freezeHistoryText(text: string): string {
+		return this.expandVariables(text || "");
 	}
 
 	// Full text for the history UI: completed plots + in-progress plot.
 	getHistoryText(): string {
 		let history = this.ensureHistory();
 		if (!history) return "";
-		return (history.scene || "") + (history.plot || "");
+		return this.formatText((history.scene || "") + (history.plot || ""));
 	}
 
 	update(scene: OGE2D.Scene, time: number) {
@@ -1323,6 +1346,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (dialog && dialog.code && dialog.code.relanguage) dialog.code.relanguage();
 		let answer: any = this.scene.sprites ? this.scene.sprites["vnt-answer-box1"] : null;
 		if (answer && answer.code && answer.code.relanguage) answer.code.relanguage();
+		if (this.histbox && this.histbox.active) {
+			this.histTextCache = "";
+			this.historyNextPage(0);
+		}
 	}
 
 	// "<t>key</t>" becomes the text for the current language.
@@ -1369,7 +1396,10 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	// "{expression}" shows its value, "{{" and "}}" show literal braces.
 	formatText(text: string): string {
-		text = this.resolveTags(text);
+		return this.expandVariables(this.resolveTags(text));
+	}
+
+	private expandVariables(text: string): string {
 		if (!text || text.indexOf("{") < 0 && text.indexOf("}") < 0) return text;
 		let out = "";
 		let i = 0;

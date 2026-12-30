@@ -278,6 +278,8 @@ packs = pack1.pack pack2.pack pack3.pack
 
 用 [`close-preload`](#close-preload) 關閉載入畫面。
 
+語言包在 `pack3` 這類較晚載入的 pack 裡。`## open-preload` 完成後，再用 [`load-language`](#load-language) 讀取語言包。
+
 ---
 
 ## 4. 劇情流程與變數
@@ -583,6 +585,7 @@ packs = pack1.pack pack2.pack pack3.pack
 | `# continue-game` | 讀取自動存檔 (用於標題畫面的 `Continue` 按鈕) |
 | `# show-settings` | 打開設定畫面 |
 | <a id="close-preload"></a>`# close-preload` | 關閉載入畫面 |
+| <a id="load-language"></a>`# load-language` | 讀取語言包，並套用設定裡記住的語言。要寫在 `## open-preload` 之後 |
 | `# run-macro <macro>` | 執行 [macro](#macro) |
 
 ### dialog-font
@@ -643,13 +646,13 @@ packs = pack1.pack pack2.pack pack3.pack
 txt/scene1.md:148: undefined plot "nowhere" in # jump
 ```
 
-會檢查跳轉和場景目標、各種別名、變數、運算式、打錯的指令和缺少的參數。不檢查素材檔案是否存在，也不檢查 JavaScript 區塊裡引用的名稱。
+會檢查跳轉和場景目標、各種別名、變數、運算式、打錯的指令和缺少的參數。也會檢查 `languages` 裡每一份語言包：劇本用到的鍵、以及預設語言包裡的介面鍵，缺了就列出。不檢查素材檔案是否存在，也不檢查 JavaScript 區塊裡引用的名稱。
 
 ---
 
 ## 12. 多語言
 
-語言包放在 `txt/i18n/<語言>.json`，內容依鍵裡的點號巢狀存放。預設語言寫在 `txt/config.json` 的 `game.components.vnt.language`，可選語言寫在 `languages`。沒寫 `language` 時，預設是 `en`。進入遊戲時會先用這個預設語言；若設定裡已存過語言，則改用存檔的語言。目前不會依瀏覽器語言自動選擇。
+語言包放在 `txt/i18n/<語言>.json`，內容依鍵裡的點號巢狀存放。預設語言寫在 `txt/config.json` 的 `game.components.vnt.language`，可選語言寫在 `languages`。沒寫 `language` 時，預設是 `en`。進入遊戲時會先用這個預設語言；若設定裡已存過語言，則改用存檔的語言。目前不會依瀏覽器語言自動選擇。語言包要等預載頁面載入 pack 之後，由 [`# load-language`](#load-language) 讀入。
 
 ```json
 "language": "en",
@@ -688,4 +691,4 @@ c2
 
 預設語言的文字寫在對應的語言包裡，例如 `txt/i18n/en.json`。
 
-設定頁可以切換語言。左右箭頭依 `languages` 輪替，畫面上顯示該語言自己的名稱，例如 `en` 顯示 `English`，`zh-TW` 顯示 `繁體中文`。確定後會記住這次選擇；取消會回到開啟設定前的語言。
+設定頁可以切換語言。左右箭頭依 `languages` 輪替，畫面上顯示該語言自己的名稱，例如 `en` 顯示 `English`，`zh-TW` 顯示 `繁體中文`。確定後會記住這次選擇；取消會回到開啟設定前的語言。換語言後，歷史記錄裡已經出現過的台詞也會改成新語言。

@@ -278,6 +278,8 @@ packs = pack1.pack pack2.pack pack3.pack
 
 Close the loading screen with [`close-preload`](#close-preload).
 
+Language packs live in a later pack such as `pack3`. After `## open-preload` finishes, call [`load-language`](#load-language) to read them.
+
 ---
 
 ## 4. Story flow and variables
@@ -583,6 +585,7 @@ With a time, wait that many milliseconds. With no argument, wait until the playe
 | `# continue-game` | Load the auto save (for a `Continue` button on the title screen) |
 | `# show-settings` | Open the settings screen |
 | <a id="close-preload"></a>`# close-preload` | Close the loading screen |
+| <a id="load-language"></a>`# load-language` | Read the language packs and apply the language saved in settings. Write it after `## open-preload` |
 | `# run-macro <macro>` | Run a [macro](#macro) |
 
 ### dialog-font
@@ -643,13 +646,13 @@ Script generation checks the names you use and reports errors with file and line
 txt/scene1.md:148: undefined plot "nowhere" in # jump
 ```
 
-It checks jump and scene targets, aliases, variables, expressions, mistyped commands and missing arguments. It does not check that asset files exist, or names used inside JavaScript blocks.
+It checks jump and scene targets, aliases, variables, expressions, mistyped commands and missing arguments. It also checks every language pack listed in `languages`: keys used by the scripts, and interface keys from the default pack. It does not check that asset files exist, or names used inside JavaScript blocks.
 
 ---
 
 ## 12. Languages
 
-Language packs live in `txt/i18n/<language>.json`, nested by the dots in each key. The default language is `game.components.vnt.language` in `txt/config.json`, and the available languages are listed in `languages`. If `language` is omitted, the default is `en`. The game starts in this default language, unless settings already saved a language. The browser language is not used.
+Language packs live in `txt/i18n/<language>.json`, nested by the dots in each key. The default language is `game.components.vnt.language` in `txt/config.json`, and the available languages are listed in `languages`. If `language` is omitted, the default is `en`. The game starts in this default language, unless settings already saved a language. The browser language is not used. Language packs are read by [`# load-language`](#load-language) after the preload page has loaded the packs.
 
 ```json
 "language": "en",
@@ -688,4 +691,4 @@ c2
 
 The default-language strings live in the matching pack, for example `txt/i18n/en.json`.
 
-The settings page can change the language. The left and right arrows cycle through `languages`, and the page shows each language's own name, for example `English` for `en` and `繁體中文` for `zh-TW`. OK keeps the choice; Cancel restores the language from before the page was opened.
+The settings page can change the language. The left and right arrows cycle through `languages`, and the page shows each language's own name, for example `English` for `en` and `繁體中文` for `zh-TW`. OK keeps the choice; Cancel restores the language from before the page was opened. After a language change, lines already in the history log are shown in the new language too.

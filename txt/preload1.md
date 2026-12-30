@@ -15,6 +15,8 @@ click = start-game
 ## open-preload
 scenes = vnt-weather vnt-info vnt-dialog vnt-save vnt-history vnt-settings vnt-confirm vnt-gallery intro1 title1
 
+# load-language
+
 # close-preload
 
 # show-img btn1

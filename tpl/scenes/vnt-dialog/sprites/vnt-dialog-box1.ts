@@ -46,21 +46,21 @@ export class SceneDialogSpriteDialogBox1 {
             chatbox.custom.i18nShownPage = 0;
 
             let vntSys: any = plotspr.scene.sys("vnt");
-            // Fill in {variable} before anything displays, measures or records the text.
+            // Record the source line, including <t> keys, before it is translated.
+            if (vntSys && vntSys.isUiHidden && vntSys.isUiHidden()) {
+                vntSys.setUiHidden(false);
+            }
+            if (vntSys && vntSys.appendDialogHistory) {
+                vntSys.appendDialogHistory(speaker ? speaker : "", words ? words.slice() : []);
+            }
+
+            // Fill in <t> keys and {variable} before anything displays or measures the text.
             if (vntSys && vntSys.formatText) {
                 speaker = vntSys.formatText(speaker);
                 words = words.map((word) => vntSys.formatText(word));
             }
 
             if (chatguy) chatguy.get("display").object.text = speaker ? speaker : "";
-
-            // Record into scene.components.vnt.history.plot (who said what).
-            if (vntSys && vntSys.isUiHidden && vntSys.isUiHidden()) {
-                vntSys.setUiHidden(false);
-            }
-            if (vntSys && vntSys.appendDialogHistory) {
-                vntSys.appendDialogHistory(speaker ? speaker : "", words);
-            }
             if (vntSys && vntSys.onDialogOpen) {
                 vntSys.onDialogOpen(plotspr, words, more);
             }

@@ -11,6 +11,7 @@ export class GamePlot {
         }
         if (scene.sys("vnt").showBg(sprite, "bg1", undefined, "", false)) yield sprite.plot.wait("vnt-fx");
         if (scene.sys("vnt").openPreload(sprite, ["vnt-weather", "vnt-info", "vnt-dialog", "vnt-save", "vnt-history", "vnt-settings", "vnt-confirm", "vnt-gallery", "intro1", "title1", ], ["pack1.pack", "pack2.pack", "pack3.pack", ])) yield sprite.plot.wait("vnt-preload");
+        if (scene.sys("vnt").loadLanguage(sprite)) yield sprite.plot.wait("vnt-language");
         scene.sys("vnt").closePreload();
         if (scene.sys("vnt").showImg(sprite, "btn1", null, null, "", 0, 0, "")) yield sprite.plot.wait("vnt-fx");
         sprite.active = false;
