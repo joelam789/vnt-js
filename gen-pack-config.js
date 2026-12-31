@@ -115,6 +115,16 @@ function collectFirstSceneFiles(inputDir) {
         }
         files.push(file);
     };
+    let addLocalized = (value, toPath) => {
+        let text = String(value || "").trim();
+        if (text.indexOf("<t>") < 0) {
+            add(toPath(text));
+            return;
+        }
+        let i18nFile = require("./i18n-file");
+        let localized = i18nFile.filesForTag(text);
+        for (let i = 0; i < localized.length; i++) add(toPath(localized[i]));
+    };
 
     let section = "";
     let text = fs.readFileSync(mdFile, "utf8").replace(/<!--[\s\S]*?-->/g, "");
@@ -135,10 +145,12 @@ function collectFirstSceneFiles(inputDir) {
         let value = line.substring(eq + 1).trim();
         if (!value) continue;
 
-        if (section === "background" || section === "image") add(imagePackPath(value));
-        else if (section === "image-button" && key === "img") add(imagePackPath(value));
+        if (section === "background") add(imagePackPath(value));
+        else if (section === "image") addLocalized(value, imagePackPath);
+        else if (section === "image-button" && key === "img") addLocalized(value, imagePackPath);
         else if (section === "music") add(audioPackPath(value, "audio/musics/"));
-        else if (section === "sound" || section === "voice") add(audioPackPath(value, "audio/sounds/"));
+        else if (section === "sound") add(audioPackPath(value, "audio/sounds/"));
+        else if (section === "voice") addLocalized(value, function (file) { return audioPackPath(file, "audio/sounds/"); });
         else if (section === "movie") add(moviePackPath(value));
         else if (section === "spine" && (key === "png" || key === "json" || key === "atlas")) add(plainPackPath(value));
     }

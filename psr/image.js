@@ -1,8 +1,22 @@
 ﻿
 const fs = require("fs");
+const i18nFile = require("../i18n-file");
 const version = "0.0.1";
 
-function genJson(ctx, imgName, imgPath, scaleX, scaleY, speakerKey) {
+function splitImageValue(value) {
+    let text = String(value || "").trim();
+    let tag = /^<t>\s*[^<]+?\s*<\/t>/.exec(text);
+    if (tag) {
+        return {
+            file: tag[0],
+            rest: text.substring(tag[0].length).trim().split(/\s+/).filter(function (item) { return item.length > 0; })
+        };
+    }
+    let parts = text.split(/\s+/).filter(function (item) { return item.length > 0; });
+    return { file: parts.length > 0 ? parts[0] : "", rest: parts.slice(1) };
+}
+
+function genJson(ctx, imgName, imgPath, scaleX, scaleY, speakerKey, imageTag) {
     if (ctx.subpath && ctx.setting) {
         let jsonobj = {
             active: false, // no showing by default
@@ -26,9 +40,15 @@ function genJson(ctx, imgName, imgPath, scaleX, scaleY, speakerKey) {
                 }
             }
         };
-        if (speakerKey) {
-            let speakerName = ctx.characters && ctx.characters.has(speakerKey) ? ctx.characters.get(speakerKey) : speakerKey;
-            jsonobj.components.vnt = { speaker: speakerKey, speakerName: speakerName };
+        if (speakerKey || imageTag) {
+            jsonobj.components.vnt = {};
+            if (speakerKey) {
+                let speakerName = ctx.characters && ctx.characters.has(speakerKey) ? ctx.characters.get(speakerKey) : speakerKey;
+                jsonobj.components.vnt.speaker = speakerKey;
+                jsonobj.components.vnt.speakerName = speakerName;
+            }
+            // The tag stays on the sprite so a language change can bind another texture.
+            if (imageTag) jsonobj.components.vnt.image = imageTag;
         }
         let jsonstr = JSON.stringify(jsonobj, null, 4);
         let jsonfile = ctx.subpath + "/" + imgName + ".json";
@@ -53,8 +73,16 @@ exports.parse = function (lines, ctx) {
         });
     }
     nameMap.forEach((value, key) => {
-        let parts = value.split(' ').filter(function (item) { return item.length > 0; });
-        genJson(ctx, key, parts[0], parts[1], parts[2], parts[3] || "");
+        let parsed = splitImageValue(value);
+        let file = parsed.file;
+        let imageTag = "";
+        if (i18nFile.isLangTag(file)) {
+            imageTag = file;
+            let files = i18nFile.filesForTag(file);
+            for (let i = 0; i < files.length; i++) i18nFile.addPreloadImage(ctx, files[i]);
+            file = i18nFile.defaultFileForTag(file);
+        }
+        genJson(ctx, key, file, parsed.rest[0], parsed.rest[1], parsed.rest[2] || "", imageTag);
     });
 
     return ctx;

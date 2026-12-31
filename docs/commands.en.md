@@ -131,6 +131,8 @@ miki2 = Miki_Smile.png 0.5 0.5 c1
 
 `<name> = <image file> [scaleX scaleY [character key]]`. Hidden by default.
 
+The image file can be `<t>key</t>`. The language pack value for that key is the file to show in that language, for example `image.preload1.start` maps to `start_btn_zh.png`. Display uses the current language. If that language has no entry, the default language file is used.
+
 With a character key, the image stays at full brightness while that character speaks, and other images bound to characters are dimmed.
 
 ### character
@@ -164,9 +166,12 @@ s1 = knocking.mp3
 
 ## voice
 v1 = v-01.wav
+classroom_v2 = <t>voice.scene1.classroom.v2</t>
 ```
 
 `music` files go in `audio/musics/`; `sound` and `voice` files go in `audio/sounds/`. Without an extension, `.mp3` is assumed. Give different aliases different file names (ignoring the extension).
+
+A `voice` file name can be `<t>key</t>`. The language pack value for that key is the file to play in that language, for example `voice.scene1.classroom.v2` maps to `scene1_classroom_v2.mp3`. Playback uses the current language. If that language has no entry, the default language file is used.
 
 ### movie
 
@@ -239,10 +244,12 @@ click = start-game
 
 | Key | Meaning |
 |---|---|
-| `img` | Required. A file in `img/` |
+| `img` | Required. A file in `img/`, or `<t>key</t>` |
 | `pos` | `x y` of the picture's center |
 | `scale` | `x y` scale, default `1 1` |
 | `click` | Optional. Plot to start when clicked; without it the picture isn't clickable |
+
+When `img` is `<t>key</t>`, the language-pack value is the image file for that language. The same form works for `## image`.
 
 Image commands such as `show-img` and `hide-img` also work on an `image-button`.
 
@@ -664,7 +671,7 @@ Language packs live in `txt/i18n/<language>.json`, nested by the dots in each ke
 
 ```json
 "language": "en",
-"languages": ["zh-TW", "en"]
+"languages": ["zh-TW", "en", "ja"]
 ```
 
 ```json
@@ -696,7 +703,9 @@ c2
 - Character names: `char.c1`.
 - Script buttons: `scene.button`, such as `title1.btn1`.
 - Interface text: keys such as `ui.settings.title`. Template buttons, settings, save slots, gallery, and confirm text use these keys too.
+- Voice files: a `## voice` entry can be `<t>key</t>`, and the language-pack value is the audio file name.
+- Image files: `## image` and `## image-button` can use `<t>key</t>`, and the language-pack value is the image file name.
 
 The default-language strings live in the matching pack, for example `txt/i18n/en.json`.
 
-The settings page can change the language. The left and right arrows cycle through `languages`, and the page shows each language's own name, for example `English` for `en` and `繁體中文` for `zh-TW`. OK keeps the choice; Cancel restores the language from before the page was opened. After a language change, lines already in the history log are shown in the new language too.
+The settings page can change the language. The left and right arrows cycle through `languages`, and the page shows each language's own name, for example `English` for `en`, `繁體中文` for `zh-TW`, and `日本語` for `ja`. OK keeps the choice; Cancel restores the language from before the page was opened. After a language change, lines already in the history log are shown in the new language too.

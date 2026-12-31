@@ -41,7 +41,9 @@
         "musics": [],
         "sounds": [],
         "images": [
-            "loading_bg.jpg"
+            "loading_bg.jpg",
+            "start_btn_zh.png",
+            "start_btn_en.png"
         ],
         "jsons": []
     },

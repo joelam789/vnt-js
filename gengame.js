@@ -182,8 +182,9 @@ exports.generate = function () {
     if (!config || !config.game || !config.scene) {
         throw "invalid config file: " + configFilePath;
     }
-    let gameName = config.game.name ? config.game.name : defaultGameName;
-    let gameSettingFile = srcGameFolder + "/" + gameName + ".json";
+    // The page always loads json/games/game.json and games/game.js.
+    // config.game.name stays inside that file; it does not choose the file name.
+    let gameSettingFile = srcGameFolder + "/" + defaultGameName + ".json";
 
     // update basic game setting
     let gameSetting = JSON.parse(JSON.stringify(config.game));

@@ -6,7 +6,7 @@ export class SpritePanel {
         let texObj = sprite.game.lib("image").getTexture(texId);
         if (texObj) return texObj;
 
-        let mainColor = "rgba(127, 127, 127, 0.3)";
+        let mainColor = "rgba(127, 127, 127, 0.5)";
         let subColor = "rgba(127, 127, 127, 0)";
 
         let borderWidth = 30;

@@ -4,7 +4,7 @@
     "template": "vnt-img",
     "components": {
         "graphic": {
-            "image": "start_btn.png"
+            "image": "start_btn_zh.png"
         },
         "display": {
             "x": 650,
@@ -15,7 +15,8 @@
             }
         },
         "vnt": {
-            "imageButton": true
+            "imageButton": true,
+            "image": "<t>image.preload1.start</t>"
         },
         "mouse": {
             "enabled": true,

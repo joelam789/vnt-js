@@ -1378,6 +1378,68 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 			let obj = spr.get("display") ? spr.get("display").object : null;
 			if (obj) obj.text = shown;
 		}
+		this.applyLanguageImages();
+	}
+
+	// An image or image-button may keep "<t>key</t>" on vnt.image. The sprite
+	// was created with the default-language file; bind the current language texture.
+	private applyLanguageImages() {
+		if (!this.scene || !this.scene.spriteList) return;
+		for (let item of this.scene.spriteList) this.bindLanguageImage(item);
+	}
+
+	private imageTagOf(spr: any): string {
+		let vnt = spr && spr.components ? spr.components["vnt"] : null;
+		let tag = vnt && typeof vnt.image === "string" ? vnt.image : "";
+		return tag.indexOf("<t>") >= 0 ? tag : "";
+	}
+
+	private resolveImageFile(tag: string): string {
+		if (!tag) return "";
+		if (tag.indexOf("<t>") < 0) return tag;
+		let match = tag.match(/<t>\s*([^<]+?)\s*<\/t>/);
+		if (!match) return "";
+		let key = String(match[1]).trim();
+		let current = this.dictionaries[this.language];
+		if (current && typeof current[key] === "string" && current[key]) return current[key];
+		if (this.language !== this.defaultLanguage) {
+			let fallback = this.dictionaries[this.defaultLanguage];
+			if (fallback && typeof fallback[key] === "string" && fallback[key]) return fallback[key];
+		}
+		return "";
+	}
+
+	private imageTextureUrl(file: string): string {
+		let url = String(file || "").trim().replace(/\\/g, "/");
+		if (!url) return "";
+		if (url.indexOf(".") < 0) url += ".png";
+		if (url.indexOf("http://") === 0 || url.indexOf("https://") === 0 || url.indexOf("img/") === 0) return url;
+		return "img/" + url;
+	}
+
+	private bindLanguageImage(spr: any) {
+		let tag = this.imageTagOf(spr);
+		if (!tag || !this.scene || !this.scene.game) return;
+		let file = this.resolveImageFile(tag);
+		let url = this.imageTextureUrl(file);
+		if (!url) return;
+		let image = this.scene.game.lib("image");
+		if (!image || !image.loadTexture) return;
+		let graphic = spr.components ? spr.components["graphic"] : null;
+		let area = graphic ? graphic.area : null;
+		let scene = this.scene;
+		let name = spr.name;
+		let apply = (tex) => {
+			if (!tex || this.scene !== scene) return;
+			if (this.resolveImageFile(tag) !== file) return;
+			let live = scene.spr(name);
+			let display = live && live.get ? live.get("display") : null;
+			let obj = display ? display.object : null;
+			if (obj) obj.texture = tex;
+		};
+		let ready = image.getTexture ? image.getTexture(url, area) : null;
+		if (ready) apply(ready);
+		else image.loadTexture(url, area, apply);
 	}
 
 	// Current language first, then the default language, then the key itself.
@@ -2040,7 +2102,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let boxObj = box && box.get("display") ? box.get("display").object : null;
 		if (!cursorObj || !boxObj) return;
 		if (!this.monologueMode) {
-			cursorObj.x = 890;
+			cursorObj.x = 889;
 			cursorObj.y = 140;
 			return;
 		}
@@ -3612,6 +3674,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		if (!this.scene || !target) return false;
 		let newImg = this.scene.spr(target);
 		if (!newImg) return false;
+		this.bindLanguageImage(newImg);
 		let display = newImg.get("display");
 		if (!display || !display.object) return false;
 		let obj = display.object;
@@ -4838,6 +4901,41 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		}
 	}
 
+	// A voice alias may be a file id, or a "<t>key</t>" whose language-pack
+	// value is the file name. The pack value is resolved when the line plays.
+	private resolveVoiceFile(voiceName: string): string {
+		if (!voiceName) return "";
+		if (voiceName.indexOf("<t>") < 0) return voiceName;
+		let match = voiceName.match(/<t>\s*([^<]+?)\s*<\/t>/);
+		if (!match) return "";
+		let key = String(match[1]).trim();
+		let current = this.dictionaries[this.language];
+		if (current && typeof current[key] === "string" && current[key]) return current[key];
+		if (this.language !== this.defaultLanguage) {
+			let fallback = this.dictionaries[this.defaultLanguage];
+			if (fallback && typeof fallback[key] === "string" && fallback[key]) return fallback[key];
+		}
+		return "";
+	}
+
+	private voiceSoundId(file: string): string {
+		let name = String(file || "").trim().replace(/\\/g, "/");
+		if (!name) return "";
+		let slash = name.lastIndexOf("/");
+		if (slash >= 0) name = name.substring(slash + 1);
+		let dot = name.lastIndexOf(".");
+		if (dot > 0) name = name.substring(0, dot);
+		return name;
+	}
+
+	private voiceSoundUrl(file: string): string {
+		let url = String(file || "").trim().replace(/\\/g, "/");
+		if (!url) return "";
+		if (url.indexOf(".") < 0) url += ".mp3";
+		if (url.indexOf("http://") === 0 || url.indexOf("https://") === 0 || url.indexOf("audio/sounds/") === 0) return url;
+		return "audio/sounds/" + url;
+	}
+
 	playVoice(voiceName: string) {
 		if (this.replay) {
 			this.replay.voice = voiceName;
@@ -4850,18 +4948,30 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 				return;
 			}
 		}
-		if (this.scene && this.vnt && voiceName) {
-			let vol = this.getVoiceVolume();
-			if (this.vnt.voice && this.vnt.voice != voiceName) {
-				this.scene.game.lib("audio").sounds[this.vnt.voice].stop();
-				this.scene.game.lib("audio").sounds[voiceName].volume = vol;
-				this.scene.game.lib("audio").sounds[voiceName].play();
-				this.vnt.voice = voiceName;
-			} else if (!this.vnt.voice) {
-				this.scene.game.lib("audio").sounds[voiceName].volume = vol;
-				this.scene.game.lib("audio").sounds[voiceName].play();
-				this.vnt.voice = voiceName;
-			}
+		let file = this.resolveVoiceFile(voiceName);
+		let soundName = this.voiceSoundId(file);
+		if (!this.scene || !this.vnt || !soundName) return;
+		let audio = this.scene.game.lib("audio");
+		let sound = audio && audio.sounds ? audio.sounds[soundName] : null;
+		if (!sound) {
+			let url = this.voiceSoundUrl(file);
+			if (!audio || !audio.loadSound || !url) return;
+			audio.loadSound(url, (loaded) => {
+				if (loaded) this.playVoice(voiceName);
+			});
+			return;
+		}
+		let vol = this.getVoiceVolume();
+		if (this.vnt.voice && this.vnt.voice != soundName) {
+			let previous = audio.sounds[this.vnt.voice];
+			if (previous) previous.stop();
+			sound.volume = vol;
+			sound.play();
+			this.vnt.voice = soundName;
+		} else if (!this.vnt.voice) {
+			sound.volume = vol;
+			sound.play();
+			this.vnt.voice = soundName;
 		}
 	}
 

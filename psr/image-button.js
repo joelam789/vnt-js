@@ -2,10 +2,11 @@
 const fs = require("fs");
 const del = require('del');
 const beautify = require('js-beautify');
+const i18nFile = require("../i18n-file");
 
 const version = "0.0.1";
 
-function genJson(ctx, spr, img, pos, scale, click = "") {
+function genJson(ctx, spr, img, pos, scale, click = "", imageTag = "") {
     if (spr && img && ctx.subpath && ctx.setting) {
         let jsonobj = {
             active: false, // hide by default
@@ -34,6 +35,8 @@ function genJson(ctx, spr, img, pos, scale, click = "") {
                 }
             }
         };
+        // The tag stays on the sprite so a language change can bind another texture.
+        if (imageTag) jsonobj.components.vnt.image = imageTag;
         if (click) {
             jsonobj.components.mouse = {
                 enabled: true,
@@ -92,6 +95,13 @@ exports.parse = function (content, ctx) {
     if (values.has("img")) {
         img = values.get("img").trim();
     }
+    let imageTag = "";
+    if (i18nFile.isLangTag(img)) {
+        imageTag = img;
+        let files = i18nFile.filesForTag(img);
+        for (let i = 0; i < files.length; i++) i18nFile.addPreloadImage(ctx, files[i]);
+        img = i18nFile.defaultFileForTag(img);
+    }
 
     if (values.has("pos")) {
         let nums = values.get("pos").split(' ');
@@ -109,7 +119,7 @@ exports.parse = function (content, ctx) {
         click = values.get("click").trim();
     }
 
-    ctx = genJson(ctx, spr, img, pos, scale, click);
+    ctx = genJson(ctx, spr, img, pos, scale, click, imageTag);
     ctx = genScript(ctx, spr, click);
 
     return ctx;

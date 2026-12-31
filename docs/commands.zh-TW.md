@@ -131,6 +131,8 @@ miki2 = Miki_Smile.png 0.5 0.5 c1
 
 格式：`<名稱> = <圖檔> [scaleX scaleY [角色代號]]`。預設隱藏。
 
+圖檔可以寫成 `<t>鍵</t>`。語言包裡這個鍵的值是該語言要顯示的圖檔，例如 `image.preload1.start` 對應 `start_btn_zh.png`。顯示時依目前語言選擇圖片；該語言沒有這個鍵時，改用預設語言的圖檔。
+
 指定角色代號後，該角色說話時，它的圖片保持原亮度，其他已指定角色的圖片會變暗。
 
 ### character
@@ -164,9 +166,12 @@ s1 = knocking.mp3
 
 ## voice
 v1 = v-01.wav
+classroom_v2 = <t>voice.scene1.classroom.v2</t>
 ```
 
 `music` 的檔案放在 `audio/musics/`，`sound` 和 `voice` 放在 `audio/sounds/`。省略副檔名時視為 `.mp3`。不同別名請使用不同的檔名 (不含副檔名)。
+
+`voice` 的檔名可以寫成 `<t>鍵</t>`。語言包裡這個鍵的值是該語言要播放的檔名，例如 `voice.scene1.classroom.v2` 對應 `scene1_classroom_v2.mp3`。播放時依目前語言選擇檔案；該語言沒有這個鍵時，改用預設語言的檔名。
 
 ### movie
 
@@ -239,10 +244,12 @@ click = start-game
 
 | 欄位 | 說明 |
 |---|---|
-| `img` | 必填。`img/` 裡的圖檔 |
+| `img` | 必填。`img/` 裡的圖檔，也可以寫成 `<t>鍵</t>` |
 | `pos` | 圖片中心的 `x y` |
 | `scale` | `x y` 縮放，預設 `1 1` |
 | `click` | 可選。點擊後啟動的 plot；省略則不可點擊 |
+
+`img` 寫成 `<t>鍵</t>` 時，語言包的值是該語言的圖檔。寫法和 `## image` 相同。
 
 `image-button` 也可以用在 `show-img`、`hide-img` 等圖片指令上。
 
@@ -664,7 +671,7 @@ txt/scene1.md:148: undefined plot "nowhere" in # jump
 
 ```json
 "language": "en",
-"languages": ["zh-TW", "en"]
+"languages": ["zh-TW", "en", "ja"]
 ```
 
 ```json
@@ -696,7 +703,9 @@ c2
 - 角色名：`char.c1`。
 - 劇本按鈕：`場景.按鈕名`，例如 `title1.btn1`。
 - 介面：`ui.settings.title` 這類鍵。模板畫面的按鈕、設定、存檔、鑑賞與確認文字也使用這些鍵。
+- 語音檔名：`## voice` 裡可以寫 `<t>鍵</t>`，語言包的值是音檔檔名。
+- 圖片檔名：`## image` 和 `## image-button` 的圖檔可以寫 `<t>鍵</t>`，語言包的值是圖檔檔名。
 
 預設語言的文字寫在對應的語言包裡，例如 `txt/i18n/en.json`。
 
-設定頁可以切換語言。左右箭頭依 `languages` 輪替，畫面上顯示該語言自己的名稱，例如 `en` 顯示 `English`，`zh-TW` 顯示 `繁體中文`。確定後會記住這次選擇；取消會回到開啟設定前的語言。換語言後，歷史記錄裡已經出現過的台詞也會改成新語言。
+設定頁可以切換語言。左右箭頭依 `languages` 輪替，畫面上顯示該語言自己的名稱，例如 `en` 顯示 `English`，`zh-TW` 顯示 `繁體中文`，`ja` 顯示 `日本語`。確定後會記住這次選擇；取消會回到開啟設定前的語言。換語言後，歷史記錄裡已經出現過的台詞也會改成新語言。

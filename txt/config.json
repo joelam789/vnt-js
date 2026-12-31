@@ -1,7 +1,7 @@
 {
 	"game":
 	{
-		"name": "game",
+		"name": "demo",
 
 		"components":
 		{
@@ -21,8 +21,8 @@
 				"textSpeed": 50,
 				"autoSpeed": 1.0,
 				"saveHighlightColor": "#ffff66",
-				"language": "en",
-				"languages": ["zh-TW", "en"],
+				"language": "zh-TW",
+				"languages": ["zh-TW", "en", "ja"],
 				"flags": [0, 0, 0, 0, 0]
 			},
 

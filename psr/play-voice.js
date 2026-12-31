@@ -10,7 +10,8 @@ exports.parse = function (content, ctx) {
     let fullname = ctx.voices ? ctx.voices.get(target) : null;
     if (ctx.script && fullname) {
         let code = "";
-        code += 'scene.sys("vnt").playVoice("' + fullname + '");';
+        let safe = String(fullname).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        code += 'scene.sys("vnt").playVoice("' + safe + '");';
         ctx.script += code;
     }
     return ctx;

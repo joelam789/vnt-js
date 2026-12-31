@@ -632,6 +632,27 @@ exports.check = function (files, options) {
             report(no, "missing " + kind + " file \"" + rel + "\"");
         }
 
+        // "<t>key</t>" is a file name from the language packs, not a file itself.
+        function checkLocalizedAsset(no, kind, value) {
+            let text = String(value || "");
+            if (text.indexOf("<t>") < 0) {
+                checkAsset(no, kind, text);
+                return;
+            }
+            checkText(no, text);
+            let match = /<t>\s*([^<]+?)\s*<\/t>/.exec(text);
+            if (!match) return;
+            let key = match[1].trim();
+            let files = [];
+            let fallback = defaultPack && defaultPack.pack ? defaultPack.pack[key] : "";
+            for (let i = 0; i < languagePacks.languages.length; i++) {
+                let loaded = languagePacks.packs[languagePacks.languages[i]];
+                let file = loaded && loaded.pack && typeof loaded.pack[key] === "string" ? loaded.pack[key] : fallback;
+                if (file && files.indexOf(file) < 0) files.push(file);
+            }
+            for (let i = 0; i < files.length; i++) checkAsset(no, kind, files[i]);
+        }
+
         function checkHeader(lines) {
             let first = lines[0];
             let parts = first.text.split(' ');
@@ -648,9 +669,13 @@ exports.check = function (files, options) {
             if (ALIAS_SECTIONS.indexOf(section) >= 0) {
                 for (let entry of entries) seen[section].add(entry.key);
                 if (section === "character") for (let entry of entries) checkText(entry.no, entry.value);
-                if (section === "background" || section === "image") {
+                if (section === "background") {
                     for (let entry of entries) checkAsset(entry.no, "image", firstAssetName(entry.value));
-                } else if (section === "music" || section === "sound" || section === "voice" || section === "movie") {
+                } else if (section === "image") {
+                    for (let entry of entries) checkLocalizedAsset(entry.no, "image", firstAssetName(entry.value));
+                } else if (section === "voice") {
+                    for (let entry of entries) checkLocalizedAsset(entry.no, "voice", entry.value);
+                } else if (section === "music" || section === "sound" || section === "movie") {
                     for (let entry of entries) checkAsset(entry.no, section, entry.value);
                 }
             } else if (section === "button" || section === "image-button") {
@@ -660,7 +685,7 @@ exports.check = function (files, options) {
                 if (label) checkText(label.no, label.value);
                 if (section === "image-button") {
                     let img = values.get("img");
-                    if (img) checkAsset(img.no, "image", img.value);
+                    if (img) checkLocalizedAsset(img.no, "image", img.value);
                 }
             } else if (section === "spine") {
                 for (let key of ["png", "json", "atlas"]) {

@@ -3,7 +3,7 @@
 bg1 = loading_bg.jpg
 
 ## image-button btn1
-img = start_btn.png
+img = <t>image.preload1.start</t>
 pos = 650 350
 scale = 0.5 0.5
 click = start-game

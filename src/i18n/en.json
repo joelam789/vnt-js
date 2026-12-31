@@ -129,5 +129,25 @@
             "quicksave": "Quick save completed.",
             "overwrite": "Overwrite the game saved in No.{n}?"
         }
+    },
+    "image": {
+        "preload1": {
+            "start": "start_btn_en.png"
+        }
+    },
+    "voice": {
+        "scene1": {
+            "classroom": {
+                "v2": "zh_scene1_classroom_v2.mp3",
+                "v3": "zh_scene1_classroom_v3.mp3",
+                "v4": "zh_scene1_classroom_v4.mp3",
+                "v5": "zh_scene1_classroom_v5.mp3",
+                "v7": "zh_scene1_classroom_v7.mp3",
+                "v8": "zh_scene1_classroom_v8.mp3",
+                "v9": "zh_scene1_classroom_v9.mp3",
+                "v11": "zh_scene1_classroom_v11.mp3",
+                "v12": "zh_scene1_classroom_v12.mp3"
+            }
+        }
     }
 }
