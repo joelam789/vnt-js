@@ -949,11 +949,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	private updateSkipButtonState() {
 		if (!this.scene) return;
-		let btn = this.scene.spr("vnt-button-skip1");
+		let btn = this.scene.spr("vnt-button-skip1-label");
 		let btnObj = btn && btn.get("display") ? btn.get("display").object : null;
 		if (!btnObj || !btnObj.style) return;
 		let active = this.isSkipping();
-		btnObj.style.fill = active ? "#cc0000" : "#000000";
+		btnObj.style.fill = active ? "#ff6666" : "#ffffff";
 		btnObj.style.fontWeight = active ? "bold" : "normal";
 	}
 
@@ -1064,11 +1064,11 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 
 	private updateAutoButtonState() {
 		if (!this.scene) return;
-		let btn = this.scene.spr("vnt-button-auto1");
+		let btn = this.scene.spr("vnt-button-auto1-label");
 		let btnObj = btn && btn.get("display") ? btn.get("display").object : null;
 		if (!btnObj || !btnObj.style) return;
 		let active = this.isAuto();
-		btnObj.style.fill = active ? "#0066cc" : "#000000";
+		btnObj.style.fill = active ? "#66aaff" : "#ffffff";
 		btnObj.style.fontWeight = active ? "bold" : "normal";
 	}
 
@@ -2040,7 +2040,7 @@ export class VisualNovelTemplate implements OGE2D.Updater {
 		let boxObj = box && box.get("display") ? box.get("display").object : null;
 		if (!cursorObj || !boxObj) return;
 		if (!this.monologueMode) {
-			cursorObj.x = 570;
+			cursorObj.x = 890;
 			cursorObj.y = 140;
 			return;
 		}

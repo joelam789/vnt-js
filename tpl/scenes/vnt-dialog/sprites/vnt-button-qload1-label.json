@@ -1,0 +1,38 @@
+{
+    "active": true,
+    "script": false,
+	"template": "vnt-text",
+
+    "components":
+    {
+        "text":
+        {
+            "content": "<t>ui.dialog.qload</t>",
+			"style":
+            {
+                "fontFamily": "Verdana",
+                "fontSize": 12,
+                "fill": "#ffffff"
+            }
+        },
+
+        "display":
+        {
+			"parent": "vnt-button-qload1",
+			
+            "x": 0,
+            "y": 0,
+			
+			"anchor":
+            {
+                "x": 0.5,
+                "y": 0.5
+            }
+        },
+
+		"mouse":
+		{
+			"enabled": false
+		}
+    }
+}

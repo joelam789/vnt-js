@@ -1,0 +1,36 @@
+{
+    "script": true,
+
+    "components":
+    {
+        "graphic":
+        {
+            "slice": [10, 10, 10, 10],
+            "area":
+            {
+                "x": 0,
+                "y": 0,
+                "width": 32,
+                "height": 32
+            }
+        },
+
+        "display":
+        {
+            "x": 0,
+            "y": 0,
+            "width": 68,
+            "height": 24,
+
+            "layer": "txt",
+            "visible": true
+        },
+
+        "mouse":
+        {
+            "enabled": true,
+            "shareable": false,
+            "actions": ["pointerup"]
+        }
+    }
+}

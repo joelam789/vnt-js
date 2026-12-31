@@ -57,7 +57,7 @@ export class SceneDialogSpriteDialogMsg1 {
         }
         let chatbox = msgspr.scene.sprites["vnt-dialog-box1"];
         let boxObj = chatbox && chatbox.get("display") ? chatbox.get("display").object : null;
-        let boxW = boxObj && boxObj.width > 0 ? boxObj.width : 600;
+        let boxW = boxObj && boxObj.width > 0 ? boxObj.width : 920;
         // Leave the same inset on the right as the text start, and keep clear of the cursor.
         let rightPad = Math.max(40, layout.x);
         return Math.max(40, boxW - layout.x - rightPad);
